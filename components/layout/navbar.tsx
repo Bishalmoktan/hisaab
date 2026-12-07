@@ -15,7 +15,7 @@ import {
   ChevronRight,
   Bell,
   BarChart3,
-  Gamepad2,
+  UserCog,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -27,13 +27,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ProfileModal } from '@/components/profile/profile-modal';
 import { useState } from 'react';
 
 const navLinks = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/expenses', label: 'Analytics', icon: BarChart3 },
   { href: '/groups', label: 'Groups', icon: Users },
-  { href: '/gaming', label: 'Multiplayer Gaming', icon: Gamepad2 },
 ];
 
 interface NavbarProps {
@@ -44,6 +44,7 @@ export function Navbar({ user }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -118,6 +119,10 @@ export function Navbar({ user }: NavbarProps) {
                 <div className="text-xs text-slate-500 truncate">{user.email}</div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setProfileOpen(true)} className="cursor-pointer">
+                <UserCog className="w-4 h-4 mr-2" />
+                Update Profile &amp; QR
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleSignOut} className="text-red-600 cursor-pointer">
                 <LogOut className="w-4 h-4 mr-2" />
                 Sign out
@@ -137,12 +142,19 @@ export function Navbar({ user }: NavbarProps) {
             <span className="font-bold text-slate-900 text-sm sm:text-base truncate">Hisaab</span>
           </Link>
           <div className="flex items-center gap-0.5 sm:gap-1">
-            <Avatar className="w-7 sm:w-8 h-7 sm:h-8 shrink-0">
-              <AvatarImage src={user.avatar_url ?? undefined} />
-              <AvatarFallback className="bg-blue-100 text-blue-700 text-xs font-semibold">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              className="rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+              aria-label="Update profile"
+            >
+              <Avatar className="w-7 sm:w-8 h-7 sm:h-8 shrink-0">
+                <AvatarImage src={user.avatar_url ?? undefined} />
+                <AvatarFallback className="bg-blue-100 text-blue-700 text-xs font-semibold">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            </button>
             <Button
               variant="ghost"
               size="icon"
@@ -177,6 +189,17 @@ export function Navbar({ user }: NavbarProps) {
             })}
             <div className="border-t border-slate-100 my-1.5 sm:my-2"></div>
             <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setProfileOpen(true);
+              }}
+              className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium text-slate-700 w-full hover:bg-slate-50 transition-colors"
+            >
+              <UserCog className="w-3.5 sm:w-4 h-3.5 sm:h-4 shrink-0" />
+              <span>Update Profile &amp; QR</span>
+            </button>
+            <button
               onClick={handleSignOut}
               className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium text-red-600 w-full hover:bg-red-50 transition-colors"
             >
@@ -186,6 +209,8 @@ export function Navbar({ user }: NavbarProps) {
           </nav>
         )}
       </header>
+
+      <ProfileModal user={user} open={profileOpen} onOpenChange={setProfileOpen} />
     </>
   );
 }

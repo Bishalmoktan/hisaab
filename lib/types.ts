@@ -67,6 +67,7 @@ export type User = {
   name: string;
   email: string;
   avatar_url: string | null;
+  bank_qr?: string | null;
   created_at: string;
 };
 

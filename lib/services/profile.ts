@@ -1,0 +1,128 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+
+const MAX_QR_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+/**
+ * Update the current user's profile (display name and/or bank_qr).
+ */
+export async function updateUserProfile(input: {
+  name?: string;
+  bankQr?: string | null;
+}): Promise<{ success: boolean; message?: string; bankQr?: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, message: "Not authenticated" };
+  }
+
+  const updates: { name?: string; bank_qr?: string | null } = {};
+  if (typeof input.name === "string") {
+    const trimmed = input.name.trim();
+    if (!trimmed) {
+      return { success: false, message: "Name cannot be empty" };
+    }
+    updates.name = trimmed;
+  }
+
+  if (input.bankQr !== undefined) {
+    updates.bank_qr = input.bankQr;
+  }
+
+  const { error } = await supabase
+    .from("users")
+    .update(updates)
+    .eq("id", user.id);
+
+  if (error) {
+    return { success: false, message: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/groups");
+  revalidatePath("/expenses");
+  revalidatePath("/gaming");
+  revalidatePath("/profile");
+
+  return { success: true, bankQr: updates.bank_qr };
+}
+
+/**
+ * Upload a bank QR image to the Supabase `bank-qrs` storage bucket
+ * and persist its public URL in `users.bank_qr`.
+ */
+export async function uploadBankQr(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+  url?: string;
+  storageUnavailable?: boolean;
+}> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, message: "Not authenticated" };
+  }
+
+  const file = formData.get("file") as File | null;
+  if (!file || file.size === 0) {
+    return { success: false, message: "No image file provided" };
+  }
+
+  if (!file.type.startsWith("image/")) {
+    return { success: false, message: "Please upload an image file (PNG, JPG, WebP)" };
+  }
+
+  if (file.size > MAX_QR_FILE_SIZE) {
+    return { success: false, message: "Image size must be under 5 MB" };
+  }
+
+  const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+  const filePath = `${user.id}/bank-qr-${Date.now()}.${ext}`;
+  const arrayBuffer = await file.arrayBuffer();
+
+  const { error: uploadError } = await supabase.storage
+    .from("bank-qrs")
+    .upload(filePath, arrayBuffer, {
+      contentType: file.type,
+      upsert: true,
+    });
+
+  if (uploadError) {
+    return {
+      success: false,
+      storageUnavailable: true,
+      message: uploadError.message,
+    };
+  }
+
+  const { data: publicUrlData } = supabase.storage
+    .from("bank-qrs")
+    .getPublicUrl(filePath);
+
+  const publicUrl = publicUrlData.publicUrl;
+
+  const { error: updateError } = await supabase
+    .from("users")
+    .update({ bank_qr: publicUrl })
+    .eq("id", user.id);
+
+  if (updateError) {
+    return { success: false, message: updateError.message };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/groups");
+  revalidatePath("/expenses");
+  revalidatePath("/gaming");
+  revalidatePath("/profile");
+
+  return { success: true, url: publicUrl };
+}

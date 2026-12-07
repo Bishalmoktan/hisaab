@@ -23,7 +23,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Calendar, Receipt, CircleCheck as CheckCircle, Circle as XCircle, Clock, Trash2, Loader as Loader2, CreditCard } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Calendar, Receipt, CircleCheck as CheckCircle, Circle as XCircle, Clock, Trash2, Loader as Loader2, CreditCard, QrCode, Download, Maximize2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Props {
@@ -234,6 +241,90 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
               {mySplit.status === 'pending' && 'You paid this full amount'}
               {mySplit.status === 'paid' && 'You paid this amount - awaiting your own approval'}
               {mySplit.status === 'approved' && 'Settled'}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Payer Bank QR (shown whenever the payer has uploaded a QR code) */}
+      {expense.payer?.bank_qr && (
+        <Card className="border-0 shadow-sm bg-white overflow-hidden">
+          <CardHeader className="pb-2 sm:pb-3">
+            <CardTitle className="text-sm sm:text-base flex items-center gap-2">
+              <QrCode className="w-4 h-4 text-blue-600" />
+              {iAmPayer
+                ? 'Your Payment QR Code'
+                : `Pay ${expense.payer.name.split(' ')[0]} via Bank QR`}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col sm:flex-row items-center gap-4 pt-0">
+            <Dialog>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  className="group relative p-2.5 bg-white rounded-xl border border-slate-200 shadow-sm hover:border-blue-400 transition-colors shrink-0"
+                  title="Click to enlarge QR code"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={expense.payer.bank_qr}
+                    alt={`${expense.payer.name} Bank QR`}
+                    className="w-36 h-36 sm:w-40 sm:h-40 object-contain rounded-lg"
+                  />
+                  <span className="absolute bottom-2 right-2 p-1 rounded-md bg-slate-900/75 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-base">
+                    <QrCode className="w-4 h-4 text-blue-600" />
+                    {expense.payer.name}&apos;s Bank QR
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="flex flex-col items-center gap-3 py-2">
+                  <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={expense.payer.bank_qr}
+                      alt={`${expense.payer.name} Bank QR`}
+                      className="w-64 h-64 object-contain"
+                    />
+                  </div>
+                  {!iAmPayer && mySplit && mySplit.status === 'pending' && (
+                    <div className="text-sm font-semibold text-slate-800">
+                      Amount due: {formatCurrency(Number(mySplit.amount_owed))}
+                    </div>
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
+
+            <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
+              <div className="text-sm font-medium text-slate-900">
+                {iAmPayer
+                  ? 'Group members can scan this QR code to pay their share.'
+                  : `Scan with your banking or wallet app to pay ${expense.payer.name}.`}
+              </div>
+              {!iAmPayer && mySplit && mySplit.status === 'pending' && (
+                <div className="text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-1.5 inline-block">
+                  Your pending share: {formatCurrency(Number(mySplit.amount_owed))}
+                </div>
+              )}
+              <div className="flex items-center justify-center sm:justify-start gap-2 pt-1">
+                <a
+                  href={expense.payer.bank_qr}
+                  download={`${expense.payer.name.replace(/\s+/g, '_').toLowerCase()}_qr.png`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Button type="button" variant="outline" size="sm" className="text-xs">
+                    <Download className="w-3.5 h-3.5 mr-1.5" />
+                    Save QR
+                  </Button>
+                </a>
+              </div>
             </div>
           </CardContent>
         </Card>
