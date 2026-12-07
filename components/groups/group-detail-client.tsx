@@ -44,6 +44,8 @@ import {
   QrCode,
   Download,
   AlertCircle,
+  ListOrdered,
+  ExternalLink,
 } from 'lucide-react';
 
 interface Props {
@@ -71,6 +73,12 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
     expenseTitle?: string;
     amount?: number;
   } | null>(null);
+  const [breakdownTarget, setBreakdownTarget] = useState<{
+    userId: string;
+    direction: 'owe' | 'owed';
+    netAmount: number;
+  } | null>(null);
+  const [showSettledInBreakdown, setShowSettledInBreakdown] = useState(false);
 
   const myRole = group.members.find((m) => m.user_id === currentUserId)?.role;
   const isAdmin = myRole === 'admin';
@@ -304,6 +312,24 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                             variant="outline"
                             size="sm"
                             onClick={() => {
+                              setShowSettledInBreakdown(false);
+                              setBreakdownTarget({
+                                userId: debt.toUserId,
+                                direction: 'owe',
+                                netAmount: debt.amount,
+                              });
+                            }}
+                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
+                            title="View expense breakdown"
+                          >
+                            <ListOrdered className="w-3.5 h-3.5" />
+                            <span className="hidden md:inline">Breakdown</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
                               const recipient = group.members.find((m) => m.user_id === debt.toUserId)?.user;
                               setQrDialogData({
                                 payerName: recipient?.name ?? getUserName(debt.toUserId),
@@ -317,7 +343,7 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                             title="Show Bank QR"
                           >
                             <QrCode className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">QR</span>
+                            <span className="hidden md:inline">QR</span>
                           </Button>
                           {status === "pending" && <Button
                             onClick={() => handleMarkAsPaidForUser(debt.toUserId)}
@@ -369,10 +395,28 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                           </Avatar>
                           <span className="text-xs sm:text-sm text-slate-700 truncate">{getUserName(debt.fromUserId)}</span>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                           <span className="text-xs sm:text-sm font-semibold text-green-600">
                             {formatCurrency(debt.amount)}
                           </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setShowSettledInBreakdown(false);
+                              setBreakdownTarget({
+                                userId: debt.fromUserId,
+                                direction: 'owed',
+                                netAmount: debt.amount,
+                              });
+                            }}
+                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
+                            title="View expense breakdown"
+                          >
+                            <ListOrdered className="w-3.5 h-3.5" />
+                            <span className="hidden md:inline">Breakdown</span>
+                          </Button>
                           {shouldShowApprove && (
                             <Button
                               onClick={() => handleApprovePaymentsFromUser(debt.fromUserId)}
@@ -726,6 +770,212 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Per-User Expense Breakdown Dialog */}
+      <Dialog
+        open={Boolean(breakdownTarget)}
+        onOpenChange={(open) => !open && setBreakdownTarget(null)}
+      >
+        <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
+          {breakdownTarget && (() => {
+            const targetUser = group.members.find(
+              (m) => m.user_id === breakdownTarget.userId
+            )?.user;
+            const targetName = targetUser?.name ?? getUserName(breakdownTarget.userId);
+
+            // Collect all expense splits connecting currentUserId and targetUserId
+            type BreakdownItem = {
+              expense: ExpenseWithDetails;
+              kind: 'you_owe' | 'owed_to_you';
+              amount: number;
+              status: 'pending' | 'paid' | 'approved';
+            };
+
+            const allItems: BreakdownItem[] = [];
+            for (const exp of expenses) {
+              if (exp.paid_by === breakdownTarget.userId) {
+                const mySplit = exp.splits.find((s) => s.user_id === currentUserId);
+                if (mySplit && Number(mySplit.amount_owed) > 0) {
+                  allItems.push({
+                    expense: exp,
+                    kind: 'you_owe',
+                    amount: Number(mySplit.amount_owed),
+                    status: mySplit.status,
+                  });
+                }
+              } else if (exp.paid_by === currentUserId) {
+                const theirSplit = exp.splits.find(
+                  (s) => s.user_id === breakdownTarget.userId
+                );
+                if (theirSplit && Number(theirSplit.amount_owed) > 0) {
+                  allItems.push({
+                    expense: exp,
+                    kind: 'owed_to_you',
+                    amount: Number(theirSplit.amount_owed),
+                    status: theirSplit.status,
+                  });
+                }
+              }
+            }
+
+            const unsettledItems = allItems.filter((i) => i.status !== 'approved');
+            const settledItems = allItems.filter((i) => i.status === 'approved');
+            const visibleItems = showSettledInBreakdown ? allItems : unsettledItems;
+
+            const totalYouOwe = unsettledItems
+              .filter((i) => i.kind === 'you_owe')
+              .reduce((sum, i) => sum + i.amount, 0);
+            const totalOwedToYou = unsettledItems
+              .filter((i) => i.kind === 'owed_to_you')
+              .reduce((sum, i) => sum + i.amount, 0);
+
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-base">
+                    <ListOrdered className="w-4 h-4 text-blue-600" />
+                    Expense Breakdown with {targetName}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {breakdownTarget.direction === 'owe'
+                      ? `Net amount you owe ${targetName.split(' ')[0]}: ${formatCurrency(breakdownTarget.netAmount)}`
+                      : `Net amount ${targetName.split(' ')[0]} owes you: ${formatCurrency(breakdownTarget.netAmount)}`}
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1 my-1">
+                  {visibleItems.length === 0 ? (
+                    <div className="text-center py-8 text-xs sm:text-sm text-slate-500">
+                      No unsettled expenses found with {targetName}.
+                    </div>
+                  ) : (
+                    visibleItems.map((item) => {
+                      const isOwe = item.kind === 'you_owe';
+                      return (
+                        <Link
+                          key={`${item.expense.id}-${item.kind}`}
+                          href={`/expenses/${item.expense.id}`}
+                          onClick={() => setBreakdownTarget(null)}
+                          className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-blue-300 hover:bg-blue-50/30 transition-colors"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="font-medium text-xs sm:text-sm text-slate-900 truncate flex items-center gap-1.5">
+                              <span className="truncate">{item.expense.title}</span>
+                              <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span>{format(new Date(item.expense.date), 'MMM d, yyyy')}</span>
+                              <span>·</span>
+                              <span>
+                                {isOwe
+                                  ? `${targetName.split(' ')[0]} paid ${formatCurrency(item.expense.total_amount)}`
+                                  : `You paid ${formatCurrency(item.expense.total_amount)}`}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0 space-y-1">
+                            <div
+                              className={cn(
+                                'text-xs sm:text-sm font-bold',
+                                item.status === 'approved'
+                                  ? 'text-slate-400 line-through'
+                                  : isOwe
+                                  ? 'text-red-600'
+                                  : 'text-green-600'
+                              )}
+                            >
+                              {isOwe ? '-' : '+'}
+                              {formatCurrency(item.amount)}
+                            </div>
+                            <div>{getStatusBadge(item.status)}</div>
+                          </div>
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+
+                {settledItems.length > 0 && (
+                  <div className="flex justify-center pt-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowSettledInBreakdown((v) => !v)}
+                      className="text-xs text-slate-500 h-7"
+                    >
+                      {showSettledInBreakdown
+                        ? 'Hide settled expenses'
+                        : `Show ${settledItems.length} settled expense${settledItems.length !== 1 ? 's' : ''}`}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Summary Footer */}
+                <div className="border-t border-slate-200 pt-3 mt-1 space-y-1.5 text-xs sm:text-sm">
+                  {totalOwedToYou > 0 && (
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>{targetName.split(' ')[0]} owes you (unsettled)</span>
+                      <span className="font-semibold text-green-600">
+                        +{formatCurrency(totalOwedToYou)}
+                      </span>
+                    </div>
+                  )}
+                  {totalYouOwe > 0 && (
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>You owe {targetName.split(' ')[0]} (unsettled)</span>
+                      <span className="font-semibold text-red-600">
+                        -{formatCurrency(totalYouOwe)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between font-bold text-slate-900 pt-1.5 border-t border-slate-100">
+                    <span>
+                      {breakdownTarget.direction === 'owe'
+                        ? `Net you owe ${targetName.split(' ')[0]}`
+                        : `Net owed to you by ${targetName.split(' ')[0]}`}
+                    </span>
+                    <span
+                      className={
+                        breakdownTarget.direction === 'owe'
+                          ? 'text-red-600'
+                          : 'text-green-600'
+                      }
+                    >
+                      {formatCurrency(breakdownTarget.netAmount)}
+                    </span>
+                  </div>
+
+                  {breakdownTarget.direction === 'owe' && (
+                    <div className="pt-2 flex justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-xs gap-1.5"
+                        onClick={() => {
+                          setBreakdownTarget(null);
+                          setQrDialogData({
+                            payerName: targetName,
+                            payerAvatarUrl: targetUser?.avatar_url ?? null,
+                            bankQr: targetUser?.bank_qr,
+                            isCurrentUser: false,
+                            amount: breakdownTarget.netAmount,
+                          });
+                        }}
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        Show {targetName.split(' ')[0]}&apos;s QR
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>
