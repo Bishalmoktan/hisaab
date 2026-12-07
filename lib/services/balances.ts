@@ -1,7 +1,16 @@
 import type { ExpenseWithDetails, PairwiseDebt, User, UserNetBalance } from '@/lib/types';
 
+type BalanceExpenseInput = {
+  paid_by: string;
+  splits: {
+    user_id: string;
+    amount_owed: number;
+    status: 'pending' | 'paid' | 'approved';
+  }[];
+};
+
 export function calculateUserBalances(
-  expenses: ExpenseWithDetails[],
+  expenses: BalanceExpenseInput[],
   users: User[]
 ): UserNetBalance[] {
   const balanceMap = new Map<string, { owed: number; toReceive: number }>();
@@ -37,7 +46,7 @@ export function calculateUserBalances(
   });
 }
 
-export function calculatePairwiseDebts(expenses: ExpenseWithDetails[]): PairwiseDebt[] {
+export function calculatePairwiseDebts(expenses: BalanceExpenseInput[]): PairwiseDebt[] {
   // net[fromId][toId] = amount fromId owes toId
   const net = new Map<string, Map<string, number>>();
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
@@ -21,10 +21,23 @@ interface Options {
 
 export function useRealtimeRefresh(options: Options[]) {
   const router = useRouter();
+  const optionsKey = JSON.stringify(options);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    const parsedOptions: Options[] = JSON.parse(optionsKey);
     const supabase = createClient();
-    const channels = options.map(({ table, filter }) => {
+
+    const scheduleRefresh = () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+      timerRef.current = setTimeout(() => {
+        router.refresh();
+      }, 350);
+    };
+
+    const channels = parsedOptions.map(({ table, filter }) => {
       const channel = supabase
         .channel(`realtime-${table}-${filter ?? 'all'}`)
         .on(
@@ -35,16 +48,17 @@ export function useRealtimeRefresh(options: Options[]) {
             table,
             ...(filter ? { filter } : {}),
           },
-          () => {
-            router.refresh();
-          }
+          scheduleRefresh
         )
         .subscribe();
       return channel;
     });
 
     return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
       channels.forEach((ch) => supabase.removeChannel(ch));
     };
-  }, [router]);
+  }, [router, optionsKey]);
 }

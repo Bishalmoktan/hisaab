@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import type {
   GroupWithMembers,
-  ExpenseWithDetails,
+  GroupExpensesFilter,
+  GroupUnsettledExpense,
+  PaginatedExpensesResult,
   UserNetBalance,
   PairwiseDebt,
 } from '@/lib/types';
@@ -16,10 +18,20 @@ import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { InviteMemberModal } from '@/components/groups/invite-member-modal';
 import {
+  getGroupExpensesPaginated,
+  getPairwiseSettledExpenses,
   markDebtAsPaidForUser,
   approveDebtPaymentsFromUser,
 } from '@/lib/services/expenses';
@@ -46,17 +58,29 @@ import {
   AlertCircle,
   ListOrdered,
   ExternalLink,
+  Search,
+  ChevronLeft,
+  Loader2,
+  X,
 } from 'lucide-react';
 
 interface Props {
   group: GroupWithMembers;
-  expenses: ExpenseWithDetails[];
+  initialExpensesPage: PaginatedExpensesResult;
+  unsettledExpenses: GroupUnsettledExpense[];
   balances: UserNetBalance[];
   pairwiseDebts: PairwiseDebt[];
   currentUserId: string;
 }
 
-export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, currentUserId }: Props) {
+export function GroupDetailClient({
+  group,
+  initialExpensesPage,
+  unsettledExpenses,
+  balances,
+  pairwiseDebts,
+  currentUserId,
+}: Props) {
   useRealtimeRefresh([
     { table: 'expenses', filter: `group_id=eq.${group.id}` },
     { table: 'expense_splits' },
@@ -79,6 +103,73 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
     netAmount: number;
   } | null>(null);
   const [showSettledInBreakdown, setShowSettledInBreakdown] = useState(false);
+  const [settledBreakdownItems, setSettledBreakdownItems] = useState<GroupUnsettledExpense[]>([]);
+  const [loadingSettledBreakdown, setLoadingSettledBreakdown] = useState(false);
+
+  // Paginated & filtered expenses list state (20 per page)
+  const [expensesPage, setExpensesPage] = useState<PaginatedExpensesResult>(initialExpensesPage);
+  const [searchInput, setSearchInput] = useState('');
+  const [paidByFilter, setPaidByFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<NonNullable<GroupExpensesFilter['status']>>('all');
+  const [loadingExpenses, setLoadingExpenses] = useState(false);
+  const isFirstRender = useRef(true);
+
+  const hasActiveFilters =
+    searchInput.trim() !== '' || paidByFilter !== 'all' || statusFilter !== 'all';
+
+  const fetchExpensesPage = useCallback(
+    async (
+      page: number,
+      searchVal: string,
+      paidByVal: string,
+      statusVal: NonNullable<GroupExpensesFilter['status']>,
+    ) => {
+      setLoadingExpenses(true);
+      try {
+        const result = await getGroupExpensesPaginated(group.id, {
+          page,
+          pageSize: 20,
+          search: searchVal,
+          paidBy: paidByVal,
+          status: statusVal,
+        });
+        setExpensesPage(result);
+      } catch {
+        toast({
+          title: 'Error',
+          description: 'Failed to load expenses',
+          variant: 'destructive',
+        });
+      } finally {
+        setLoadingExpenses(false);
+      }
+    },
+    [group.id, toast],
+  );
+
+  // Sync with server refresh when on default page 1 without filters, or re-query current page
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (!hasActiveFilters && expensesPage.page === 1) {
+      setExpensesPage(initialExpensesPage);
+    } else {
+      fetchExpensesPage(expensesPage.page, searchInput, paidByFilter, statusFilter);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialExpensesPage]);
+
+  // Debounce search input changes
+  useEffect(() => {
+    if (isFirstRender.current) return;
+    const timer = setTimeout(() => {
+      fetchExpensesPage(1, searchInput, paidByFilter, statusFilter);
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
 
   const myRole = group.members.find((m) => m.user_id === currentUserId)?.role;
   const isAdmin = myRole === 'admin';
@@ -156,8 +247,8 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
 
   // Helper function to get status for a user in "You owe"
   const getMyDebtStatusWithUser = (toUserId: string) => {
-    const userExpenses = expenses.filter((e) => e.paid_by === toUserId);
-    const mySplits = userExpenses.flatMap((e) => 
+    const userExpenses = unsettledExpenses.filter((e) => e.paid_by === toUserId);
+    const mySplits = userExpenses.flatMap((e) =>
       e.splits.filter((s) => s.user_id === currentUserId)
     );
 
@@ -173,7 +264,7 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
 
   // Helper function to get status for a user in "Owed to me"
   const getOwedToMeStatusFromUser = (fromUserId: string) => {
-    const userExpenses = expenses.filter((e) => e.paid_by === currentUserId);
+    const userExpenses = unsettledExpenses.filter((e) => e.paid_by === currentUserId);
     const theirSplits = userExpenses.flatMap((e) =>
       e.splits.filter((s) => s.user_id === fromUserId)
     );
@@ -186,6 +277,29 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
     if (theirSplits.some((s) => s.status === 'paid')) return 'paid';
     // Otherwise all approved
     return 'approved';
+  };
+
+  const openBreakdownModal = (userId: string, direction: 'owe' | 'owed', netAmount: number) => {
+    setShowSettledInBreakdown(false);
+    setSettledBreakdownItems([]);
+    setBreakdownTarget({ userId, direction, netAmount });
+  };
+
+  const handleToggleSettledBreakdown = async (targetUserId: string) => {
+    if (showSettledInBreakdown) {
+      setShowSettledInBreakdown(false);
+      return;
+    }
+    setShowSettledInBreakdown(true);
+    if (settledBreakdownItems.length === 0) {
+      setLoadingSettledBreakdown(true);
+      try {
+        const items = await getPairwiseSettledExpenses(group.id, targetUserId);
+        setSettledBreakdownItems(items);
+      } finally {
+        setLoadingSettledBreakdown(false);
+      }
+    }
   };
 
   const getStatusBadge = (status: string | null) => {
@@ -311,14 +425,7 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => {
-                              setShowSettledInBreakdown(false);
-                              setBreakdownTarget({
-                                userId: debt.toUserId,
-                                direction: 'owe',
-                                netAmount: debt.amount,
-                              });
-                            }}
+                            onClick={() => openBreakdownModal(debt.toUserId, 'owe', debt.amount)}
                             className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
                             title="View expense breakdown"
                           >
@@ -403,14 +510,7 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => {
-                              setShowSettledInBreakdown(false);
-                              setBreakdownTarget({
-                                userId: debt.fromUserId,
-                                direction: 'owed',
-                                netAmount: debt.amount,
-                              });
-                            }}
+                            onClick={() => openBreakdownModal(debt.fromUserId, 'owed', debt.amount)}
                             className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
                             title="View expense breakdown"
                           >
@@ -454,8 +554,8 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
           <TabsTrigger value="expenses" className="gap-1 sm:gap-2 text-xs sm:text-sm">
             <Receipt className="w-3 h-3 sm:w-4 sm:h-4" />
             <span className="hidden sm:inline">Expenses</span>
-            <span className="sm:hidden">({expenses.length})</span>
-            <span className="hidden sm:inline">({expenses.length})</span>
+            <span className="sm:hidden">({initialExpensesPage.totalCount})</span>
+            <span className="hidden sm:inline">({initialExpensesPage.totalCount})</span>
           </TabsTrigger>
           <TabsTrigger value="leaderboard" className="gap-1 sm:gap-2 text-xs sm:text-sm">
             <Trophy className="w-3 h-3 sm:w-4 sm:h-4" />
@@ -475,127 +575,302 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
         </TabsList>
 
         {/* Expenses Tab */}
-        <TabsContent value="expenses" className="mt-3 sm:mt-4 space-y-2 sm:space-y-3">
-          {expenses.length === 0 ? (
+        <TabsContent value="expenses" className="mt-3 sm:mt-4 space-y-3">
+          {/* Filter & Search Bar */}
+          <Card className="border-0 shadow-sm bg-white">
+            <CardContent className="p-3 flex flex-col sm:flex-row gap-2 sm:items-center">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search expenses by title..."
+                  className="pl-9 h-9 text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <Select
+                  value={paidByFilter}
+                  onValueChange={(val) => {
+                    setPaidByFilter(val);
+                    fetchExpensesPage(1, searchInput, val, statusFilter);
+                  }}
+                >
+                  <SelectTrigger className="h-9 text-xs sm:text-sm w-full sm:w-[155px]">
+                    <SelectValue placeholder="Paid by" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All payers</SelectItem>
+                    {group.members.map((m) => (
+                      <SelectItem key={m.user_id} value={m.user_id}>
+                        {m.user_id === currentUserId ? 'Paid by you' : m.user.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={statusFilter}
+                  onValueChange={(val) => {
+                    const nextStatus = val as NonNullable<GroupExpensesFilter['status']>;
+                    setStatusFilter(nextStatus);
+                    fetchExpensesPage(1, searchInput, paidByFilter, nextStatus);
+                  }}
+                >
+                  <SelectTrigger className="h-9 text-xs sm:text-sm w-full sm:w-[160px]">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All statuses</SelectItem>
+                    <SelectItem value="unsettled">Unsettled</SelectItem>
+                    <SelectItem value="my_pending">My share pending</SelectItem>
+                    <SelectItem value="paid">Awaiting approval</SelectItem>
+                    <SelectItem value="approved">Settled</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearchInput('');
+                      setPaidByFilter('all');
+                      setStatusFilter('all');
+                      fetchExpensesPage(1, '', 'all', 'all');
+                    }}
+                    className="h-9 px-2.5 text-xs text-slate-500 hover:text-slate-900 shrink-0"
+                    title="Clear filters"
+                  >
+                    <X className="w-3.5 h-3.5 mr-1" />
+                    Reset
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {loadingExpenses ? (
+            <div className="flex items-center justify-center py-12 text-slate-500 gap-2 text-sm">
+              <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+              Loading expenses...
+            </div>
+          ) : expensesPage.expenses.length === 0 ? (
             <Card className="border-2 border-dashed border-slate-200 bg-transparent shadow-none">
               <CardContent className="p-6 sm:p-12 text-center">
                 <Receipt className="w-8 sm:w-10 h-8 sm:h-10 text-slate-300 mx-auto mb-2 sm:mb-3" />
-                <p className="text-slate-500 font-medium text-sm sm:text-base mb-1">No expenses yet</p>
-                <p className="text-slate-400 text-xs sm:text-sm mb-4">Be the first to add an expense</p>
-                <Link href={`/groups/${group.id}/expenses/new`}>
-                  <Button className="bg-blue-600 hover:bg-blue-700 gap-2 text-sm">
-                    <Plus className="w-4 h-4" />
-                    Add First Expense
+                <p className="text-slate-500 font-medium text-sm sm:text-base mb-1">
+                  {hasActiveFilters ? 'No matching expenses found' : 'No expenses yet'}
+                </p>
+                <p className="text-slate-400 text-xs sm:text-sm mb-4">
+                  {hasActiveFilters
+                    ? 'Try adjusting your search or filter options'
+                    : 'Be the first to add an expense'}
+                </p>
+                {hasActiveFilters ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setSearchInput('');
+                      setPaidByFilter('all');
+                      setStatusFilter('all');
+                      fetchExpensesPage(1, '', 'all', 'all');
+                    }}
+                    className="text-sm"
+                  >
+                    Clear Filters
                   </Button>
-                </Link>
+                ) : (
+                  <Link href={`/groups/${group.id}/expenses/new`}>
+                    <Button className="bg-blue-600 hover:bg-blue-700 gap-2 text-sm">
+                      <Plus className="w-4 h-4" />
+                      Add First Expense
+                    </Button>
+                  </Link>
+                )}
               </CardContent>
             </Card>
           ) : (
-            expenses.map((expense) => {
-              const mySplit = expense.splits.find((s) => s.user_id === currentUserId);
-              const iAmPayer = expense.paid_by === currentUserId;
-              const pendingCount = expense.splits.filter((s) => s.status === 'pending').length;
-              const paidCount = expense.splits.filter((s) => s.status === 'paid').length;
+            <>
+              <div className="space-y-2 sm:space-y-3">
+                {expensesPage.expenses.map((expense) => {
+                  const mySplit = expense.splits.find((s) => s.user_id === currentUserId);
+                  const iAmPayer = expense.paid_by === currentUserId;
+                  const pendingCount = expense.splits.filter((s) => s.status === 'pending').length;
+                  const paidCount = expense.splits.filter((s) => s.status === 'paid').length;
+                  const payerMember = group.members.find((m) => m.user_id === expense.paid_by)?.user;
+                  const payerQr = payerMember?.bank_qr ?? expense.payer.bank_qr;
 
-              return (
-                <Card key={expense.id} className="border-0 shadow-sm hover:shadow-md transition-all bg-white">
-                  <CardContent className="p-3 sm:p-4">
-                    <Link href={`/expenses/${expense.id}`} className="block group">
-                      <div className="flex items-start justify-between gap-2 sm:gap-4">
-                        <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
-                          <div className="w-8 sm:w-10 h-8 sm:h-10 bg-slate-100 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 mt-0.5">
-                            <Receipt className="w-4 sm:w-5 h-4 sm:h-5 text-slate-500" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-sm sm:text-base text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                              {expense.title}
+                  return (
+                    <Card key={expense.id} className="border-0 shadow-sm hover:shadow-md transition-all bg-white">
+                      <CardContent className="p-3 sm:p-4">
+                        <Link href={`/expenses/${expense.id}`} className="block group">
+                          <div className="flex items-start justify-between gap-2 sm:gap-4">
+                            <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
+                              <div className="w-8 sm:w-10 h-8 sm:h-10 bg-slate-100 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 mt-0.5">
+                                <Receipt className="w-4 sm:w-5 h-4 sm:h-5 text-slate-500" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-semibold text-sm sm:text-base text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                                  {expense.title}
+                                </div>
+                                <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span>{format(new Date(expense.date), 'MMM d, yyyy')}</span>
+                                  <span className="hidden sm:inline">·</span>
+                                  <span className="hidden sm:inline">paid by</span>
+                                  <span>{iAmPayer ? 'you' : expense.payer.name.split(' ')[0]}</span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
-                              <Clock className="w-3 h-3 shrink-0" />
-                              <span>{format(new Date(expense.date), 'MMM d, yyyy')}</span>
-                              <span className="hidden sm:inline">·</span>
-                              <span className="hidden sm:inline">paid by</span>
-                              <span>{iAmPayer ? 'you' : expense.payer.name.split(' ')[0]}</span>
+
+                            <div className="flex flex-col items-end shrink-0">
+                              <div className="font-semibold text-sm sm:text-base text-slate-900">
+                                {formatCurrency(expense.total_amount)}
+                              </div>
+                              <div className="flex gap-1 mt-1 flex-wrap justify-end">
+                                {pendingCount > 0 && (
+                                  <Badge variant="destructive" className="text-xs">
+                                    {pendingCount} pending
+                                  </Badge>
+                                )}
+                                {paidCount > 0 && (
+                                  <Badge variant="secondary" className="text-xs bg-yellow-50 text-yellow-700">
+                                    {paidCount} awaiting
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-
-                        <div className="flex flex-col items-end shrink-0">
-                          <div className="font-semibold text-sm sm:text-base text-slate-900">
-                            {formatCurrency(expense.total_amount)}
-                          </div>
-                          <div className="flex gap-1 mt-1 flex-wrap justify-end">
-                            {pendingCount > 0 && (
-                              <Badge variant="destructive" className="text-xs">
-                                {pendingCount} pending
-                              </Badge>
-                            )}
-                            {paidCount > 0 && (
-                              <Badge variant="secondary" className="text-xs bg-yellow-50 text-yellow-700">
-                                {paidCount} awaiting
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </Link>
-
-                    <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs sm:text-sm">
-                      {mySplit && !iAmPayer ? (
-                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                          <span className="text-slate-500">Your share:</span>
-                          <span className="font-semibold">{formatCurrency(Number(mySplit.amount_owed))}</span>
-                          <Badge
-                            variant={
-                              mySplit.status === 'approved' ? 'secondary' :
-                              mySplit.status === 'paid' ? 'secondary' : 'destructive'
-                            }
-                            className={cn(
-                              'text-xs',
-                              mySplit.status === 'approved' && 'bg-green-100 text-green-700',
-                              mySplit.status === 'paid' && 'bg-yellow-100 text-yellow-700',
-                            )}
-                          >
-                            {mySplit.status === 'approved' ? 'Settled' :
-                             mySplit.status === 'paid' ? 'Awaiting approval' : 'Pending'}
-                          </Badge>
-                        </div>
-                      ) : (
-                        <Link
-                          href={`/expenses/${expense.id}`}
-                          className="text-xs text-slate-400 hover:text-blue-600 transition-colors"
-                        >
-                          View details →
                         </Link>
-                      )}
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setQrDialogData({
-                            payerName: expense.payer.name,
-                            payerAvatarUrl: expense.payer.avatar_url,
-                            bankQr: expense.payer.bank_qr,
-                            isCurrentUser: iAmPayer,
-                            expenseTitle: expense.title,
-                            amount:
-                              mySplit && !iAmPayer && mySplit.status === 'pending'
-                                ? Number(mySplit.amount_owed)
-                                : undefined,
-                          })
-                        }
-                        className="h-7 px-2.5 text-xs gap-1.5 shrink-0 border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-                      >
-                        <QrCode className="w-3.5 h-3.5" />
-                        Show QR
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })
+                        <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                          {mySplit && !iAmPayer ? (
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                              <span className="text-slate-500">Your share:</span>
+                              <span className="font-semibold">{formatCurrency(Number(mySplit.amount_owed))}</span>
+                              <Badge
+                                variant={
+                                  mySplit.status === 'approved' ? 'secondary' :
+                                  mySplit.status === 'paid' ? 'secondary' : 'destructive'
+                                }
+                                className={cn(
+                                  'text-xs',
+                                  mySplit.status === 'approved' && 'bg-green-100 text-green-700',
+                                  mySplit.status === 'paid' && 'bg-yellow-100 text-yellow-700',
+                                )}
+                              >
+                                {mySplit.status === 'approved' ? 'Settled' :
+                                 mySplit.status === 'paid' ? 'Awaiting approval' : 'Pending'}
+                              </Badge>
+                            </div>
+                          ) : (
+                            <Link
+                              href={`/expenses/${expense.id}`}
+                              className="text-xs text-slate-400 hover:text-blue-600 transition-colors"
+                            >
+                              View details →
+                            </Link>
+                          )}
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setQrDialogData({
+                                payerName: payerMember?.name ?? expense.payer.name,
+                                payerAvatarUrl: payerMember?.avatar_url ?? expense.payer.avatar_url,
+                                bankQr: payerQr,
+                                isCurrentUser: iAmPayer,
+                                expenseTitle: expense.title,
+                                amount:
+                                  mySplit && !iAmPayer && mySplit.status === 'pending'
+                                    ? Number(mySplit.amount_owed)
+                                    : undefined,
+                              })
+                            }
+                            className="h-7 px-2.5 text-xs gap-1.5 shrink-0 border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            Show QR
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+
+              {/* Pagination Footer */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 text-xs text-slate-500">
+                <div>
+                  Showing{' '}
+                  <span className="font-semibold text-slate-700">
+                    {(expensesPage.page - 1) * expensesPage.pageSize + 1}
+                  </span>
+                  –
+                  <span className="font-semibold text-slate-700">
+                    {Math.min(
+                      expensesPage.page * expensesPage.pageSize,
+                      expensesPage.totalCount,
+                    )}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-semibold text-slate-700">
+                    {expensesPage.totalCount}
+                  </span>{' '}
+                  expense{expensesPage.totalCount !== 1 ? 's' : ''}
+                </div>
+
+                {expensesPage.totalPages > 1 && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={expensesPage.page <= 1 || loadingExpenses}
+                      onClick={() =>
+                        fetchExpensesPage(
+                          expensesPage.page - 1,
+                          searchInput,
+                          paidByFilter,
+                          statusFilter,
+                        )
+                      }
+                      className="h-8 px-2.5 text-xs"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                      Prev
+                    </Button>
+                    <span className="text-xs font-medium text-slate-700 px-1">
+                      Page {expensesPage.page} of {expensesPage.totalPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={expensesPage.page >= expensesPage.totalPages || loadingExpenses}
+                      onClick={() =>
+                        fetchExpensesPage(
+                          expensesPage.page + 1,
+                          searchInput,
+                          paidByFilter,
+                          statusFilter,
+                        )
+                      }
+                      className="h-8 px-2.5 text-xs"
+                    >
+                      Next
+                      <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </TabsContent>
 
@@ -785,44 +1060,51 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
             )?.user;
             const targetName = targetUser?.name ?? getUserName(breakdownTarget.userId);
 
-            // Collect all expense splits connecting currentUserId and targetUserId
+            // Collect unsettled expense splits connecting currentUserId and targetUserId
             type BreakdownItem = {
-              expense: ExpenseWithDetails;
+              expense: GroupUnsettledExpense;
               kind: 'you_owe' | 'owed_to_you';
               amount: number;
               status: 'pending' | 'paid' | 'approved';
             };
 
-            const allItems: BreakdownItem[] = [];
-            for (const exp of expenses) {
-              if (exp.paid_by === breakdownTarget.userId) {
-                const mySplit = exp.splits.find((s) => s.user_id === currentUserId);
-                if (mySplit && Number(mySplit.amount_owed) > 0) {
-                  allItems.push({
-                    expense: exp,
-                    kind: 'you_owe',
-                    amount: Number(mySplit.amount_owed),
-                    status: mySplit.status,
-                  });
-                }
-              } else if (exp.paid_by === currentUserId) {
-                const theirSplit = exp.splits.find(
-                  (s) => s.user_id === breakdownTarget.userId
-                );
-                if (theirSplit && Number(theirSplit.amount_owed) > 0) {
-                  allItems.push({
-                    expense: exp,
-                    kind: 'owed_to_you',
-                    amount: Number(theirSplit.amount_owed),
-                    status: theirSplit.status,
-                  });
+            const collectItems = (sourceExpenses: GroupUnsettledExpense[]): BreakdownItem[] => {
+              const items: BreakdownItem[] = [];
+              for (const exp of sourceExpenses) {
+                if (exp.paid_by === breakdownTarget.userId) {
+                  const mySplit = exp.splits.find((s) => s.user_id === currentUserId);
+                  if (mySplit && Number(mySplit.amount_owed) > 0) {
+                    items.push({
+                      expense: exp,
+                      kind: 'you_owe',
+                      amount: Number(mySplit.amount_owed),
+                      status: mySplit.status,
+                    });
+                  }
+                } else if (exp.paid_by === currentUserId) {
+                  const theirSplit = exp.splits.find(
+                    (s) => s.user_id === breakdownTarget.userId
+                  );
+                  if (theirSplit && Number(theirSplit.amount_owed) > 0) {
+                    items.push({
+                      expense: exp,
+                      kind: 'owed_to_you',
+                      amount: Number(theirSplit.amount_owed),
+                      status: theirSplit.status,
+                    });
+                  }
                 }
               }
-            }
+              return items;
+            };
 
-            const unsettledItems = allItems.filter((i) => i.status !== 'approved');
-            const settledItems = allItems.filter((i) => i.status === 'approved');
-            const visibleItems = showSettledInBreakdown ? allItems : unsettledItems;
+            const unsettledItems = collectItems(unsettledExpenses).filter(
+              (i) => i.status !== 'approved'
+            );
+            const settledItems = collectItems(settledBreakdownItems);
+            const visibleItems = showSettledInBreakdown
+              ? [...unsettledItems, ...settledItems]
+              : unsettledItems;
 
             const totalYouOwe = unsettledItems
               .filter((i) => i.kind === 'you_owe')
@@ -898,21 +1180,27 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                   )}
                 </div>
 
-                {settledItems.length > 0 && (
-                  <div className="flex justify-center pt-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowSettledInBreakdown((v) => !v)}
-                      className="text-xs text-slate-500 h-7"
-                    >
-                      {showSettledInBreakdown
-                        ? 'Hide settled expenses'
-                        : `Show ${settledItems.length} settled expense${settledItems.length !== 1 ? 's' : ''}`}
-                    </Button>
-                  </div>
-                )}
+                <div className="flex justify-center pt-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={loadingSettledBreakdown}
+                    onClick={() => handleToggleSettledBreakdown(breakdownTarget.userId)}
+                    className="text-xs text-slate-500 h-7"
+                  >
+                    {loadingSettledBreakdown ? (
+                      <>
+                        <Loader2 className="w-3 h-3 mr-1.5 animate-spin" />
+                        Loading settled expenses...
+                      </>
+                    ) : showSettledInBreakdown ? (
+                      'Hide settled expenses'
+                    ) : (
+                      'Load settled expenses'
+                    )}
+                  </Button>
+                </div>
 
                 {/* Summary Footer */}
                 <div className="border-t border-slate-200 pt-3 mt-1 space-y-1.5 text-xs sm:text-sm">

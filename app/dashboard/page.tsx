@@ -1,9 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getUserGroups } from '@/lib/services/groups';
-import { getRecentExpenses } from '@/lib/services/expenses';
-import { calculateUserBalances } from '@/lib/services/balances';
-import { formatCurrency } from '@/lib/services/balances';
+import { getMyDashboardBalance, getRecentExpenses } from '@/lib/services/expenses';
 import { DashboardClient } from '@/components/dashboard/dashboard-client';
 import type { User } from '@/lib/types';
 
@@ -12,11 +10,14 @@ export default async function DashboardPage() {
   const { data: { user: authUser } } = await supabase.auth.getUser();
   if (!authUser) redirect('/login');
 
-  const { data: profile } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', authUser.id)
-    .maybeSingle();
+  const [{ data: profile }, groups] = await Promise.all([
+    supabase
+      .from('users')
+      .select('id, name, email, avatar_url, created_at')
+      .eq('id', authUser.id)
+      .maybeSingle(),
+    getUserGroups(authUser.id),
+  ]);
 
   const user: User = profile ?? {
     id: authUser.id,
@@ -26,28 +27,19 @@ export default async function DashboardPage() {
     created_at: new Date().toISOString(),
   };
 
-  const [groups, allExpenses, recentExpenses] = await Promise.all([
-    getUserGroups(),
-    getRecentExpenses(9999), // Fetch all expenses for accurate balance calculation
-    getRecentExpenses(8), // Limit display to 8 recent expenses
+  const groupIds = groups.map((g) => g.id);
+
+  const [recentExpenses, myBalance] = await Promise.all([
+    getRecentExpenses(8, user.id, groupIds),
+    getMyDashboardBalance(user, groupIds),
   ]);
-
-  // Get all unique users from all expenses
-  const allUsers = new Map<string, User>();
-  allExpenses.forEach((e) => {
-    allUsers.set(e.payer.id, e.payer);
-    e.splits.forEach((s) => allUsers.set(s.user.id, s.user));
-  });
-
-  const balances = calculateUserBalances(allExpenses, Array.from(allUsers.values()));
-  const myBalance = balances.find((b) => b.userId === user.id);
 
   return (
     <DashboardClient
       user={user}
       groups={groups}
       recentExpenses={recentExpenses}
-      myBalance={myBalance ?? null}
+      myBalance={myBalance}
     />
   );
 }

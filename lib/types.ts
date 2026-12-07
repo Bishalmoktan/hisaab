@@ -148,3 +148,32 @@ export type PairwiseDebt = {
   toUserId: string;
   amount: number;
 };
+
+export type GroupExpensesFilter = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  paidBy?: string;
+  status?: 'all' | 'unsettled' | 'my_pending' | 'paid' | 'approved';
+};
+
+export type PaginatedExpensesResult = {
+  expenses: ExpenseWithDetails[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type GroupUnsettledExpense = {
+  id: string;
+  title: string;
+  date: string;
+  total_amount: number;
+  paid_by: string;
+  splits: {
+    user_id: string;
+    amount_owed: number;
+    status: 'pending' | 'paid' | 'approved';
+  }[];
+};

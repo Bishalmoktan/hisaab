@@ -4,12 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 import type { Group, GroupInvite, GroupWithMembers } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 
-export async function getUserGroups(): Promise<GroupWithMembers[]> {
+export async function getUserGroups(knownUserId?: string): Promise<GroupWithMembers[]> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return [];
+  let userId = knownUserId;
+  if (!userId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+    userId = user.id;
+  }
 
   const { data, error } = await supabase
     .from("groups")
@@ -18,11 +22,11 @@ export async function getUserGroups(): Promise<GroupWithMembers[]> {
       *,
       members:group_members!inner(
         *,
-        user:users(*)
+        user:users(id, name, email, avatar_url, created_at)
       )
     `,
     )
-    .eq("group_members.user_id", user.id)
+    .eq("group_members.user_id", userId)
     .order("created_at", { ascending: false });
 
   if (error) {

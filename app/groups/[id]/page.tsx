@@ -1,7 +1,10 @@
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getGroupById } from '@/lib/services/groups';
-import { getGroupExpenses } from '@/lib/services/expenses';
+import {
+  getGroupExpensesPaginated,
+  getGroupUnsettledSummary,
+} from '@/lib/services/expenses';
 import { calculateUserBalances, calculatePairwiseDebts } from '@/lib/services/balances';
 import { GroupDetailClient } from '@/components/groups/group-detail-client';
 
@@ -10,9 +13,10 @@ export default async function GroupPage({ params }: { params: { id: string } }) 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const [group, expenses] = await Promise.all([
+  const [group, initialExpensesPage, unsettledExpenses] = await Promise.all([
     getGroupById(params.id),
-    getGroupExpenses(params.id),
+    getGroupExpensesPaginated(params.id, { page: 1, pageSize: 20 }),
+    getGroupUnsettledSummary(params.id),
   ]);
 
   if (!group) notFound();
@@ -21,13 +25,14 @@ export default async function GroupPage({ params }: { params: { id: string } }) 
   if (!isMember) redirect('/dashboard');
 
   const allUsers = group.members.map((m) => m.user);
-  const balances = calculateUserBalances(expenses, allUsers);
-  const pairwiseDebts = calculatePairwiseDebts(expenses);
+  const balances = calculateUserBalances(unsettledExpenses, allUsers);
+  const pairwiseDebts = calculatePairwiseDebts(unsettledExpenses);
 
   return (
     <GroupDetailClient
       group={group}
-      expenses={expenses}
+      initialExpensesPage={initialExpensesPage}
+      unsettledExpenses={unsettledExpenses}
       balances={balances}
       pairwiseDebts={pairwiseDebts}
       currentUserId={user.id}

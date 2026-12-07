@@ -1,9 +1,26 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import type { ExpenseWithDetails, SplitInput } from "@/lib/types";
+import type {
+  ExpenseWithDetails,
+  GroupExpensesFilter,
+  GroupUnsettledExpense,
+  PaginatedExpensesResult,
+  SplitInput,
+  UserNetBalance,
+  User,
+} from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { sendNotificationToUser } from "../actions/notify";
+
+const EXPENSE_LITE_SELECT = `
+  *,
+  payer:users!expenses_paid_by_fkey(id, name, email, avatar_url, created_at),
+  splits:expense_splits(
+    *,
+    user:users(id, name, email, avatar_url, created_at)
+  )
+`;
 
 export async function getGroupExpenses(
   groupId: string,
@@ -12,16 +29,7 @@ export async function getGroupExpenses(
 
   const { data, error } = await supabase
     .from("expenses")
-    .select(
-      `
-      *,
-      payer:users!expenses_paid_by_fkey(*),
-      splits:expense_splits(
-        *,
-        user:users(*)
-      )
-    `,
-    )
+    .select(EXPENSE_LITE_SELECT)
     .eq("group_id", groupId)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
@@ -32,6 +40,234 @@ export async function getGroupExpenses(
   }
 
   return (data as ExpenseWithDetails[]) ?? [];
+}
+
+/**
+ * Fetch paginated & filtered expenses for a group (20 per page by default).
+ * Omits `bank_qr` from nested user objects to keep payloads small;
+ * QR codes are resolved from `group.members`.
+ */
+export async function getGroupExpensesPaginated(
+  groupId: string,
+  filter: GroupExpensesFilter = {},
+): Promise<PaginatedExpensesResult> {
+  const supabase = await createClient();
+  const page = Math.max(1, filter.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, filter.pageSize ?? 20));
+  const search = filter.search?.trim() ?? "";
+  const paidBy = filter.paidBy && filter.paidBy !== "all" ? filter.paidBy : null;
+  const status = filter.status ?? "all";
+
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  // Fast single-query path when no split-status filter is active
+  if (status === "all") {
+    let query = supabase
+      .from("expenses")
+      .select(EXPENSE_LITE_SELECT, { count: "exact" })
+      .eq("group_id", groupId);
+
+    if (search) {
+      query = query.ilike("title", `%${search}%`);
+    }
+    if (paidBy) {
+      query = query.eq("paid_by", paidBy);
+    }
+
+    const { data, count, error } = await query
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      console.error("getGroupExpensesPaginated error:", error);
+      return { expenses: [], totalCount: 0, page, pageSize, totalPages: 1 };
+    }
+
+    const totalCount = count ?? 0;
+    return {
+      expenses: (data as ExpenseWithDetails[]) ?? [],
+      totalCount,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
+    };
+  }
+
+  // Status-filtered path: fetch lightweight IDs + split statuses first
+  let currentUserId: string | null = null;
+  if (status === "my_pending") {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    currentUserId = user?.id ?? null;
+  }
+
+  let idQuery = supabase
+    .from("expenses")
+    .select("id, paid_by, splits:expense_splits(user_id, status)")
+    .eq("group_id", groupId);
+
+  if (search) {
+    idQuery = idQuery.ilike("title", `%${search}%`);
+  }
+  if (paidBy) {
+    idQuery = idQuery.eq("paid_by", paidBy);
+  }
+
+  const { data: candidateRows, error: idError } = await idQuery
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (idError || !candidateRows) {
+    console.error("getGroupExpensesPaginated status query error:", idError);
+    return { expenses: [], totalCount: 0, page, pageSize, totalPages: 1 };
+  }
+
+  const matchingIds = (
+    candidateRows as {
+      id: string;
+      paid_by: string;
+      splits: { user_id: string; status: "pending" | "paid" | "approved" }[];
+    }[]
+  )
+    .filter((row) => {
+      const splits = row.splits ?? [];
+      if (status === "unsettled") {
+        return splits.some((s) => s.status !== "approved");
+      }
+      if (status === "my_pending") {
+        return (
+          currentUserId !== null &&
+          row.paid_by !== currentUserId &&
+          splits.some((s) => s.user_id === currentUserId && s.status === "pending")
+        );
+      }
+      if (status === "paid") {
+        return splits.some((s) => s.status === "paid");
+      }
+      if (status === "approved") {
+        return splits.length > 0 && splits.every((s) => s.status === "approved");
+      }
+      return true;
+    })
+    .map((r) => r.id);
+
+  const totalCount = matchingIds.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const pageIds = matchingIds.slice(from, to + 1);
+
+  if (pageIds.length === 0) {
+    return { expenses: [], totalCount, page, pageSize, totalPages };
+  }
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .select(EXPENSE_LITE_SELECT)
+    .in("id", pageIds)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("getGroupExpensesPaginated fetch page error:", error);
+    return { expenses: [], totalCount: 0, page, pageSize, totalPages: 1 };
+  }
+
+  return {
+    expenses: (data as ExpenseWithDetails[]) ?? [],
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+  };
+}
+
+/**
+ * Fetch lightweight unsettled expenses for a group (only non-approved splits, no user joins).
+ * Used to compute exact group balances, pairwise debts, and per-user breakdown fast.
+ */
+export async function getGroupUnsettledSummary(
+  groupId: string,
+): Promise<GroupUnsettledExpense[]> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .select(
+      `
+      id,
+      title,
+      date,
+      total_amount,
+      paid_by,
+      splits:expense_splits!inner(
+        user_id,
+        amount_owed,
+        status
+      )
+    `,
+    )
+    .eq("group_id", groupId)
+    .neq("splits.status", "approved")
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("getGroupUnsettledSummary error:", error);
+    return [];
+  }
+
+  return (data as GroupUnsettledExpense[]) ?? [];
+}
+
+/**
+ * Fetch settled expenses between the current user and another user on demand
+ * when inspecting the per-user breakdown dialog.
+ */
+export async function getPairwiseSettledExpenses(
+  groupId: string,
+  otherUserId: string,
+): Promise<GroupUnsettledExpense[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .select(
+      `
+      id,
+      title,
+      date,
+      total_amount,
+      paid_by,
+      splits:expense_splits!inner(
+        user_id,
+        amount_owed,
+        status
+      )
+    `,
+    )
+    .eq("group_id", groupId)
+    .in("paid_by", [user.id, otherUserId])
+    .eq("splits.status", "approved")
+    .in("splits.user_id", [user.id, otherUserId])
+    .order("date", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    console.error("getPairwiseSettledExpenses error:", error);
+    return [];
+  }
+
+  return ((data as GroupUnsettledExpense[]) ?? []).filter((exp) =>
+    exp.paid_by === otherUserId
+      ? exp.splits.some((s) => s.user_id === user.id)
+      : exp.splits.some((s) => s.user_id === otherUserId),
+  );
 }
 
 export async function getExpenseById(
@@ -60,36 +296,38 @@ export async function getExpenseById(
 
 export async function getRecentExpenses(
   limit = 10,
+  knownUserId?: string,
+  knownGroupIds?: string[],
 ): Promise<ExpenseWithDetails[]> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return [];
+  let groupIds = knownGroupIds;
 
-  // Get user's group IDs
-  const { data: memberships } = await supabase
-    .from("group_members")
-    .select("group_id")
-    .eq("user_id", user.id);
+  if (!groupIds) {
+    let userId = knownUserId;
+    if (!userId) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [];
+      userId = user.id;
+    }
 
-  if (!memberships?.length) return [];
-  const groupIds = (memberships as { group_id: string }[]).map(
-    (m) => m.group_id,
-  );
+    const { data: memberships } = await supabase
+      .from("group_members")
+      .select("group_id")
+      .eq("user_id", userId);
+
+    if (!memberships?.length) return [];
+    groupIds = (memberships as { group_id: string }[]).map(
+      (m) => m.group_id,
+    );
+  }
+
+  if (groupIds.length === 0) return [];
 
   const { data, error } = await supabase
     .from("expenses")
-    .select(
-      `
-      *,
-      payer:users!expenses_paid_by_fkey(*),
-      splits:expense_splits(
-        *,
-        user:users(*)
-      )
-    `,
-    )
+    .select(EXPENSE_LITE_SELECT)
     .in("group_id", groupIds)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false })
@@ -97,6 +335,61 @@ export async function getRecentExpenses(
 
   if (error) return [];
   return (data as ExpenseWithDetails[]) ?? [];
+}
+
+/**
+ * Compute overall net balance for a user using only unsettled splits
+ * (avoids loading thousands of historical expenses & user profiles on the dashboard).
+ */
+export async function getMyDashboardBalance(
+  user: User,
+  groupIds: string[],
+): Promise<UserNetBalance | null> {
+  if (groupIds.length === 0) return null;
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .select(
+      `
+      paid_by,
+      splits:expense_splits!inner(
+        user_id,
+        amount_owed,
+        status
+      )
+    `,
+    )
+    .in("group_id", groupIds)
+    .neq("splits.status", "approved");
+
+  if (error || !data) return null;
+
+  let totalOwed = 0;
+  let totalToReceive = 0;
+
+  for (const exp of data as {
+    paid_by: string;
+    splits: { user_id: string; amount_owed: number; status: string }[];
+  }[]) {
+    for (const split of exp.splits) {
+      if (split.status === "approved" || split.user_id === exp.paid_by) continue;
+      const amt = Number(split.amount_owed);
+      if (split.user_id === user.id) {
+        totalOwed += amt;
+      } else if (exp.paid_by === user.id) {
+        totalToReceive += amt;
+      }
+    }
+  }
+
+  return {
+    userId: user.id,
+    user,
+    totalOwed,
+    totalToReceive,
+    netBalance: totalToReceive - totalOwed,
+  };
 }
 
 export async function createExpense(
