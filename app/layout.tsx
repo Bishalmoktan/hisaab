@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Viewport } from "next/dist/lib/metadata/types/extra-types";
 import { DM_Sans, IBM_Plex_Mono, Outfit } from "next/font/google";
 import { Toaster } from "sonner";
+import { TopLoader } from "@/components/layout/top-loader";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -69,6 +70,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body bg-surface text-on-surface antialiased">
+        <TopLoader />
         {children}
         <Toaster richColors position="top-right" />
       </body>
