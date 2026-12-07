@@ -24,6 +24,13 @@ import {
   approveDebtPaymentsFromUser,
 } from '@/lib/services/expenses';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   Plus,
   Receipt,
   Users,
@@ -34,6 +41,9 @@ import {
   Clock,
   ChevronRight,
   Trophy,
+  QrCode,
+  Download,
+  AlertCircle,
 } from 'lucide-react';
 
 interface Props {
@@ -53,6 +63,14 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
   const { toast } = useToast();
   const [loadingDebtUsers, setLoadingDebtUsers] = useState<Set<string>>(new Set());
   const [loadingOwedUsers, setLoadingOwedUsers] = useState<Set<string>>(new Set());
+  const [qrDialogData, setQrDialogData] = useState<{
+    payerName: string;
+    payerAvatarUrl: string | null;
+    bankQr: string | null | undefined;
+    isCurrentUser: boolean;
+    expenseTitle?: string;
+    amount?: number;
+  } | null>(null);
 
   const myRole = group.members.find((m) => m.user_id === currentUserId)?.role;
   const isAdmin = myRole === 'admin';
@@ -277,10 +295,30 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                           </Avatar>
                           <span className="text-xs sm:text-sm text-slate-700 truncate">{getUserName(debt.toUserId)}</span>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                           <span className="text-xs sm:text-sm font-semibold text-red-600">
                             {formatCurrency(debt.amount)}
                           </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const recipient = group.members.find((m) => m.user_id === debt.toUserId)?.user;
+                              setQrDialogData({
+                                payerName: recipient?.name ?? getUserName(debt.toUserId),
+                                payerAvatarUrl: recipient?.avatar_url ?? null,
+                                bankQr: recipient?.bank_qr,
+                                isCurrentUser: false,
+                                amount: debt.amount,
+                              });
+                            }}
+                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
+                            title="Show Bank QR"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">QR</span>
+                          </Button>
                           {status === "pending" && <Button
                             onClick={() => handleMarkAsPaidForUser(debt.toUserId)}
                             disabled={loadingDebtUsers.has(debt.toUserId)}
@@ -416,16 +454,16 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
               const paidCount = expense.splits.filter((s) => s.status === 'paid').length;
 
               return (
-                <Link key={expense.id} href={`/expenses/${expense.id}`}>
-                  <Card className="border-0 shadow-sm hover:shadow-md transition-all cursor-pointer bg-white">
-                    <CardContent className="p-3 sm:p-4">
+                <Card key={expense.id} className="border-0 shadow-sm hover:shadow-md transition-all bg-white">
+                  <CardContent className="p-3 sm:p-4">
+                    <Link href={`/expenses/${expense.id}`} className="block group">
                       <div className="flex items-start justify-between gap-2 sm:gap-4">
                         <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
                           <div className="w-8 sm:w-10 h-8 sm:h-10 bg-slate-100 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 mt-0.5">
                             <Receipt className="w-4 sm:w-5 h-4 sm:h-5 text-slate-500" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-sm sm:text-base text-slate-900 truncate">
+                            <div className="font-semibold text-sm sm:text-base text-slate-900 group-hover:text-blue-600 transition-colors truncate">
                               {expense.title}
                             </div>
                             <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
@@ -456,34 +494,62 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
                           </div>
                         </div>
                       </div>
+                    </Link>
 
-                      {mySplit && !iAmPayer && (
-                        <div className={cn(
-                          'mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm',
-                        )}>
+                    <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                      {mySplit && !iAmPayer ? (
+                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
                           <span className="text-slate-500">Your share:</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold">{formatCurrency(Number(mySplit.amount_owed))}</span>
-                            <Badge
-                              variant={
-                                mySplit.status === 'approved' ? 'secondary' :
-                                mySplit.status === 'paid' ? 'secondary' : 'destructive'
-                              }
-                              className={cn(
-                                'text-xs',
-                                mySplit.status === 'approved' && 'bg-green-100 text-green-700',
-                                mySplit.status === 'paid' && 'bg-yellow-100 text-yellow-700',
-                              )}
-                            >
-                              {mySplit.status === 'approved' ? 'Settled' :
-                               mySplit.status === 'paid' ? 'Awaiting approval' : 'Pending'}
-                            </Badge>
-                          </div>
+                          <span className="font-semibold">{formatCurrency(Number(mySplit.amount_owed))}</span>
+                          <Badge
+                            variant={
+                              mySplit.status === 'approved' ? 'secondary' :
+                              mySplit.status === 'paid' ? 'secondary' : 'destructive'
+                            }
+                            className={cn(
+                              'text-xs',
+                              mySplit.status === 'approved' && 'bg-green-100 text-green-700',
+                              mySplit.status === 'paid' && 'bg-yellow-100 text-yellow-700',
+                            )}
+                          >
+                            {mySplit.status === 'approved' ? 'Settled' :
+                             mySplit.status === 'paid' ? 'Awaiting approval' : 'Pending'}
+                          </Badge>
                         </div>
+                      ) : (
+                        <Link
+                          href={`/expenses/${expense.id}`}
+                          className="text-xs text-slate-400 hover:text-blue-600 transition-colors"
+                        >
+                          View details →
+                        </Link>
                       )}
-                    </CardContent>
-                  </Card>
-                </Link>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setQrDialogData({
+                            payerName: expense.payer.name,
+                            payerAvatarUrl: expense.payer.avatar_url,
+                            bankQr: expense.payer.bank_qr,
+                            isCurrentUser: iAmPayer,
+                            expenseTitle: expense.title,
+                            amount:
+                              mySplit && !iAmPayer && mySplit.status === 'pending'
+                                ? Number(mySplit.amount_owed)
+                                : undefined,
+                          })
+                        }
+                        className="h-7 px-2.5 text-xs gap-1.5 shrink-0 border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        Show QR
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               );
             })
           )}
@@ -589,6 +655,79 @@ export function GroupDetailClient({ group, expenses, balances, pairwiseDebts, cu
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Payer Bank QR Dialog */}
+      <Dialog open={Boolean(qrDialogData)} onOpenChange={(open) => !open && setQrDialogData(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <QrCode className="w-4 h-4 text-blue-600" />
+              {qrDialogData?.isCurrentUser
+                ? 'Your Bank QR Code'
+                : `${qrDialogData?.payerName}'s Bank QR`}
+            </DialogTitle>
+            {qrDialogData?.expenseTitle && (
+              <DialogDescription className="truncate">
+                {qrDialogData.expenseTitle}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+
+          {qrDialogData?.bankQr ? (
+            <div className="flex flex-col items-center gap-3 py-2">
+              <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qrDialogData.bankQr}
+                  alt={`${qrDialogData.payerName} Bank QR`}
+                  className="w-60 h-60 object-contain"
+                />
+              </div>
+
+              {qrDialogData.amount !== undefined && (
+                <div className="text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-1.5">
+                  Amount to pay: {formatCurrency(qrDialogData.amount)}
+                </div>
+              )}
+
+              <p className="text-xs text-slate-500 text-center">
+                {qrDialogData.isCurrentUser
+                  ? 'Group members can scan this QR code to pay you back.'
+                  : `Scan using your banking or wallet app to pay ${qrDialogData.payerName}.`}
+              </p>
+
+              <a
+                href={qrDialogData.bankQr}
+                download={`${qrDialogData.payerName.replace(/\s+/g, '_').toLowerCase()}_qr.png`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full"
+              >
+                <Button type="button" variant="outline" className="w-full text-xs">
+                  <Download className="w-3.5 h-3.5 mr-1.5" />
+                  Save QR Image
+                </Button>
+              </a>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center text-center gap-3 py-6 px-2">
+              <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-slate-900">
+                  No Bank QR uploaded yet
+                </p>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  {qrDialogData?.isCurrentUser
+                    ? "You haven't uploaded a Bank QR code yet. Open \"Update Profile & QR\" from your account menu to add your QR so friends can scan and pay you directly."
+                    : `${qrDialogData?.payerName} hasn't uploaded their Bank QR code yet. Ask them to add their QR from their profile settings so you can scan and pay directly.`}
+                </p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
