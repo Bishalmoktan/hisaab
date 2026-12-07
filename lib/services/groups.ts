@@ -15,18 +15,33 @@ export async function getUserGroups(knownUserId?: string): Promise<GroupWithMemb
     userId = user.id;
   }
 
+  const { data: memberships, error: memError } = await supabase
+    .from("group_members")
+    .select("group_id")
+    .eq("user_id", userId);
+
+  if (memError) {
+    console.error("getUserGroups memberships error:", memError);
+    return [];
+  }
+
+  const groupIds = ((memberships as { group_id: string }[]) ?? []).map(
+    (m) => m.group_id,
+  );
+  if (groupIds.length === 0) return [];
+
   const { data, error } = await supabase
     .from("groups")
     .select(
       `
       *,
-      members:group_members!inner(
+      members:group_members(
         *,
         user:users(id, name, email, avatar_url, created_at)
       )
     `,
     )
-    .eq("group_members.user_id", userId)
+    .in("id", groupIds)
     .order("created_at", { ascending: false });
 
   if (error) {

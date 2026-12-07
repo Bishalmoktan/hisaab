@@ -250,7 +250,9 @@ export function DashboardClient({
                           {group.name}
                         </h3>
                         <p className="text-[13px] text-on-surface-variant truncate">
-                          {group.description || "Shared expense group"}
+                          {group.members.length} member
+                          {group.members.length !== 1 ? "s" : ""}
+                          {group.description ? ` · ${group.description}` : ""}
                         </p>
                       </div>
                     </div>
