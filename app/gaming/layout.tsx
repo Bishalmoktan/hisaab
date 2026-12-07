@@ -33,9 +33,9 @@ export default async function GamingLayout({
   };
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-background">
+    <div className="flex flex-col lg:flex-row min-h-screen bg-background">
       <Navbar user={user} />
-      <main className="flex-1 overflow-x-hidden w-full">{children}</main>
+      <main className="flex-1 min-w-0 overflow-x-hidden w-full">{children}</main>
     </div>
   );
 }

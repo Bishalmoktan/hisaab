@@ -328,64 +328,79 @@ export function GroupDetailClient({
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 max-w-5xl">
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div className="flex items-start gap-3 sm:gap-4 min-w-0">
-          <div className="w-12 sm:w-14 h-12 sm:h-14 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg sm:rounded-2xl flex items-center justify-center text-white text-xl sm:text-2xl font-bold shadow-md shrink-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-blue-50 border border-blue-100 rounded-2xl flex items-center justify-center text-blue-700 text-xl sm:text-2xl font-bold shrink-0">
             {group.name[0].toUpperCase()}
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{group.name}</h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight truncate">
+                {group.name}
+              </h1>
+              {isAdmin && (
+                <Badge variant="secondary" className="text-[11px] bg-slate-100 text-slate-600">
+                  Admin
+                </Badge>
+              )}
+            </div>
             {group.description && (
-              <p className="text-sm sm:text-base text-slate-500 mt-0.5 line-clamp-2">{group.description}</p>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 line-clamp-2">
+                {group.description}
+              </p>
             )}
-            <div className="flex items-center gap-1 sm:gap-1.5 mt-1 flex-wrap">
-              <Users className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-slate-400 shrink-0" />
-              <span className="text-xs sm:text-sm text-slate-500">{group.members.length} members</span>
-              {isAdmin && <Badge variant="secondary" className="text-xs ml-1">Admin</Badge>}
+            <div className="flex items-center gap-1.5 mt-1.5">
+              <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span className="text-xs text-slate-500 font-medium">
+                {group.members.length} member{group.members.length !== 1 ? 's' : ''}
+              </span>
             </div>
           </div>
         </div>
         <Link href={`/groups/${group.id}/expenses/new`} className="shrink-0 w-full sm:w-auto">
-          <Button className="gap-2 bg-blue-600 hover:bg-blue-700 w-full sm:w-auto">
+          <Button className="gap-2 bg-blue-600 hover:bg-blue-700 w-full sm:w-auto rounded-xl shadow-sm">
             <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Add Expense</span>
-            <span className="sm:hidden">Add</span>
+            <span>Add Expense</span>
           </Button>
         </Link>
       </div>
 
       {/* Balance Summary */}
       {myBalance && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
-          <Card className="border-0 shadow-sm bg-white">
-            <CardContent className="p-3 sm:p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Card className="surface-card rounded-xl">
+            <CardContent className="p-4">
               <div className="text-xs font-medium text-slate-500 mb-1">You Owe in Group</div>
-              <div className="text-lg sm:text-xl font-bold text-red-600">
+              <div className="text-lg sm:text-xl font-bold text-rose-600 tabular-nums">
                 {formatCurrency(myBalance.totalOwed)}
               </div>
             </CardContent>
           </Card>
-          <Card className="border-0 shadow-sm bg-white">
-            <CardContent className="p-3 sm:p-4">
+          <Card className="surface-card rounded-xl">
+            <CardContent className="p-4">
               <div className="text-xs font-medium text-slate-500 mb-1">Owed to You</div>
-              <div className="text-lg sm:text-xl font-bold text-green-600">
+              <div className="text-lg sm:text-xl font-bold text-emerald-600 tabular-nums">
                 {formatCurrency(myBalance.totalToReceive)}
               </div>
             </CardContent>
           </Card>
           <Card className={cn(
-            'border-0 shadow-sm',
-            myBalance.netBalance > 0 ? 'bg-green-50' : myBalance.netBalance < 0 ? 'bg-red-50' : 'bg-slate-50'
+            'rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] border',
+            myBalance.netBalance > 0
+              ? 'bg-emerald-50/50 border-emerald-200/80'
+              : myBalance.netBalance < 0
+                ? 'bg-rose-50/50 border-rose-200/80'
+                : 'bg-white border-slate-200/80'
           )}>
-            <CardContent className="p-3 sm:p-4">
-              <div className="text-xs font-medium text-slate-500 mb-1">Net Balance</div>
+            <CardContent className="p-4">
+              <div className="text-xs font-medium text-slate-600 mb-1">Net Balance</div>
               <div className={cn(
-                'text-lg sm:text-xl font-bold',
-                myBalance.netBalance > 0 ? 'text-green-700' : myBalance.netBalance < 0 ? 'text-red-700' : 'text-slate-500'
+                'text-lg sm:text-xl font-bold tabular-nums',
+                myBalance.netBalance > 0 ? 'text-emerald-700' : myBalance.netBalance < 0 ? 'text-rose-700' : 'text-slate-600'
               )}>
-                {myBalance.netBalance >= 0 ? '+' : ''}{formatCurrency(myBalance.netBalance)}
+                {myBalance.netBalance > 0 ? '+' : ''}{formatCurrency(myBalance.netBalance)}
               </div>
             </CardContent>
           </Card>
@@ -396,29 +411,31 @@ export function GroupDetailClient({
       {(myDebts.length > 0 || owedToMe.length > 0) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
           {myDebts.length > 0 && (
-            <Card className="border-0 shadow-sm bg-white">
-              <CardHeader className="pb-2 sm:pb-3">
-                <CardTitle className="text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-2">
-                  <TrendingDown className="w-4 h-4 text-red-500" />
+            <Card className="surface-card rounded-xl">
+              <CardHeader className="pb-2.5 sm:pb-3">
+                <CardTitle className="text-xs sm:text-sm font-semibold text-slate-800 flex items-center gap-2">
+                  <TrendingDown className="w-4 h-4 text-rose-500" />
                   You owe
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2 pt-0">
+              <CardContent className="space-y-3 pt-0">
                 {myDebts.map((debt) => {
                   const status = getMyDebtStatusWithUser(debt.toUserId);
+                  const recipient = group.members.find((m) => m.user_id === debt.toUserId)?.user;
                   return (
-                    <div key={`${debt.fromUserId}-${debt.toUserId}`} className="flex flex-col gap-2">
+                    <div key={`${debt.fromUserId}-${debt.toUserId}`} className="flex flex-col gap-1.5 pt-2 first:pt-0 border-t first:border-t-0 border-slate-100">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <Avatar className="w-6 h-6 shrink-0">
-                            <AvatarFallback className="text-xs bg-red-100 text-red-700">
+                          <Avatar className="w-7 h-7 shrink-0">
+                            <AvatarImage src={recipient?.avatar_url ?? undefined} />
+                            <AvatarFallback className="text-xs bg-rose-100 text-rose-700 font-semibold">
                               {getUserName(debt.toUserId)[0]}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="text-xs sm:text-sm text-slate-700 truncate">{getUserName(debt.toUserId)}</span>
+                          <span className="text-xs sm:text-sm font-medium text-slate-800 truncate">{getUserName(debt.toUserId)}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                          <span className="text-xs sm:text-sm font-semibold text-red-600">
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-xs sm:text-sm font-bold text-rose-600 tabular-nums">
                             {formatCurrency(debt.amount)}
                           </span>
                           <Button
@@ -426,7 +443,7 @@ export function GroupDetailClient({
                             variant="outline"
                             size="sm"
                             onClick={() => openBreakdownModal(debt.toUserId, 'owe', debt.amount)}
-                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
+                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1 rounded-lg"
                             title="View expense breakdown"
                           >
                             <ListOrdered className="w-3.5 h-3.5" />
@@ -437,7 +454,6 @@ export function GroupDetailClient({
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              const recipient = group.members.find((m) => m.user_id === debt.toUserId)?.user;
                               setQrDialogData({
                                 payerName: recipient?.name ?? getUserName(debt.toUserId),
                                 payerAvatarUrl: recipient?.avatar_url ?? null,
@@ -446,24 +462,26 @@ export function GroupDetailClient({
                                 amount: debt.amount,
                               });
                             }}
-                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
+                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1 rounded-lg relative"
                             title="Show Bank QR"
                           >
-                            <QrCode className="w-3.5 h-3.5" />
+                            <QrCode className={cn('w-3.5 h-3.5', recipient?.bank_qr ? 'text-emerald-600' : 'text-slate-500')} />
                             <span className="hidden md:inline">QR</span>
                           </Button>
                           {status === "pending" && <Button
                             onClick={() => handleMarkAsPaidForUser(debt.toUserId)}
                             disabled={loadingDebtUsers.has(debt.toUserId)}
-                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-xs h-7 px-2 sm:h-8 sm:px-3"
+                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-xs h-7 px-2 sm:h-8 sm:px-2.5 rounded-lg"
                             size="sm"
                           >
                             {loadingDebtUsers.has(debt.toUserId) ? (
                               <span>...</span>
                             ) : (
-                              <span className="hidden sm:inline">Request</span>
+                              <>
+                                <span className="hidden sm:inline">Mark Paid</span>
+                                <span className="sm:hidden">Paid</span>
+                              </>
                             )}
-                            <span className="sm:hidden">✓</span>
                           </Button>}
                         </div>
                       </div>
@@ -480,30 +498,32 @@ export function GroupDetailClient({
           )}
 
           {owedToMe.length > 0 && (
-            <Card className="border-0 shadow-sm bg-white">
-              <CardHeader className="pb-2 sm:pb-3">
-                <CardTitle className="text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-green-500" />
+            <Card className="surface-card rounded-xl">
+              <CardHeader className="pb-2.5 sm:pb-3">
+                <CardTitle className="text-xs sm:text-sm font-semibold text-slate-800 flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-emerald-500" />
                   Owed to you
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2 pt-0">
+              <CardContent className="space-y-3 pt-0">
                 {owedToMe.map((debt) => {
                   const status = getOwedToMeStatusFromUser(debt.fromUserId);
                   const shouldShowApprove = status === 'paid';
+                  const debtor = group.members.find((m) => m.user_id === debt.fromUserId)?.user;
                   return (
-                    <div key={`${debt.fromUserId}-${debt.toUserId}`} className="flex flex-col gap-2">
+                    <div key={`${debt.fromUserId}-${debt.toUserId}`} className="flex flex-col gap-1.5 pt-2 first:pt-0 border-t first:border-t-0 border-slate-100">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <Avatar className="w-6 h-6 shrink-0">
-                            <AvatarFallback className="text-xs bg-green-100 text-green-700">
+                          <Avatar className="w-7 h-7 shrink-0">
+                            <AvatarImage src={debtor?.avatar_url ?? undefined} />
+                            <AvatarFallback className="text-xs bg-emerald-100 text-emerald-700 font-semibold">
                               {getUserName(debt.fromUserId)[0]}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="text-xs sm:text-sm text-slate-700 truncate">{getUserName(debt.fromUserId)}</span>
+                          <span className="text-xs sm:text-sm font-medium text-slate-800 truncate">{getUserName(debt.fromUserId)}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                          <span className="text-xs sm:text-sm font-semibold text-green-600">
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-xs sm:text-sm font-bold text-emerald-600 tabular-nums">
                             {formatCurrency(debt.amount)}
                           </span>
                           <Button
@@ -511,7 +531,7 @@ export function GroupDetailClient({
                             variant="outline"
                             size="sm"
                             onClick={() => openBreakdownModal(debt.fromUserId, 'owed', debt.amount)}
-                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1"
+                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1 rounded-lg"
                             title="View expense breakdown"
                           >
                             <ListOrdered className="w-3.5 h-3.5" />
@@ -521,15 +541,17 @@ export function GroupDetailClient({
                             <Button
                               onClick={() => handleApprovePaymentsFromUser(debt.fromUserId)}
                               disabled={loadingOwedUsers.has(debt.fromUserId)}
-                              className="bg-green-600 hover:bg-green-700 text-xs h-7 px-2 sm:h-8 sm:px-3"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-xs h-7 px-2 sm:h-8 sm:px-3 rounded-lg"
                               size="sm"
                             >
                               {loadingOwedUsers.has(debt.fromUserId) ? (
                                 <span>...</span>
                               ) : (
-                                <span className="hidden sm:inline">Approve</span>
+                                <>
+                                  <span className="hidden sm:inline">Approve</span>
+                                  <span className="sm:hidden">✓</span>
+                                </>
                               )}
-                              <span className="sm:hidden">✓</span>
                             </Button>
                           )}
                         </div>
@@ -577,7 +599,7 @@ export function GroupDetailClient({
         {/* Expenses Tab */}
         <TabsContent value="expenses" className="mt-3 sm:mt-4 space-y-3">
           {/* Filter & Search Bar */}
-          <Card className="border-0 shadow-sm bg-white">
+          <Card className="surface-card rounded-xl">
             <CardContent className="p-3 flex flex-col sm:flex-row gap-2 sm:items-center">
               <div className="relative flex-1 min-w-0">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -705,40 +727,39 @@ export function GroupDetailClient({
                   const payerQr = payerMember?.bank_qr ?? expense.payer.bank_qr;
 
                   return (
-                    <Card key={expense.id} className="border-0 shadow-sm hover:shadow-md transition-all bg-white">
-                      <CardContent className="p-3 sm:p-4">
+                    <Card key={expense.id} className="surface-card rounded-xl hover:border-slate-300 hover:shadow-md transition-all">
+                      <CardContent className="p-3.5 sm:p-4">
                         <Link href={`/expenses/${expense.id}`} className="block group">
                           <div className="flex items-start justify-between gap-2 sm:gap-4">
-                            <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
-                              <div className="w-8 sm:w-10 h-8 sm:h-10 bg-slate-100 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 mt-0.5">
-                                <Receipt className="w-4 sm:w-5 h-4 sm:h-5 text-slate-500" />
+                            <div className="flex items-start gap-3 min-w-0 flex-1">
+                              <div className="w-9 h-9 bg-slate-100 border border-slate-200/70 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
+                                <Receipt className="w-4 h-4 text-slate-500" />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <div className="font-semibold text-sm sm:text-base text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                                <div className="font-semibold text-sm sm:text-base text-slate-900 group-hover:text-blue-700 transition-colors truncate">
                                   {expense.title}
                                 </div>
-                                <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
-                                  <Clock className="w-3 h-3 shrink-0" />
+                                <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                  <Clock className="w-3 h-3 shrink-0 text-slate-400" />
                                   <span>{format(new Date(expense.date), 'MMM d, yyyy')}</span>
-                                  <span className="hidden sm:inline">·</span>
-                                  <span className="hidden sm:inline">paid by</span>
-                                  <span>{iAmPayer ? 'you' : expense.payer.name.split(' ')[0]}</span>
+                                  <span>·</span>
+                                  <span>Paid by {iAmPayer ? 'you' : expense.payer.name.split(' ')[0]}</span>
                                 </div>
                               </div>
                             </div>
 
                             <div className="flex flex-col items-end shrink-0">
-                              <div className="font-semibold text-sm sm:text-base text-slate-900">
+                              <div className="font-bold text-sm sm:text-base text-slate-900 tabular-nums">
                                 {formatCurrency(expense.total_amount)}
                               </div>
                               <div className="flex gap-1 mt-1 flex-wrap justify-end">
                                 {pendingCount > 0 && (
-                                  <Badge variant="destructive" className="text-xs">
+                                  <Badge variant="secondary" className="text-[11px] bg-rose-50 text-rose-700 border border-rose-200/70">
                                     {pendingCount} pending
                                   </Badge>
                                 )}
                                 {paidCount > 0 && (
-                                  <Badge variant="secondary" className="text-xs bg-yellow-50 text-yellow-700">
+                                  <Badge variant="secondary" className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200/70">
                                     {paidCount} awaiting
                                   </Badge>
                                 )}
@@ -747,20 +768,20 @@ export function GroupDetailClient({
                           </div>
                         </Link>
 
-                        <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs sm:text-sm">
                           {mySplit && !iAmPayer ? (
                             <div className="flex items-center gap-2 min-w-0 flex-wrap">
                               <span className="text-slate-500">Your share:</span>
-                              <span className="font-semibold">{formatCurrency(Number(mySplit.amount_owed))}</span>
+                              <span className="font-semibold tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span>
                               <Badge
-                                variant={
-                                  mySplit.status === 'approved' ? 'secondary' :
-                                  mySplit.status === 'paid' ? 'secondary' : 'destructive'
-                                }
+                                variant="secondary"
                                 className={cn(
-                                  'text-xs',
-                                  mySplit.status === 'approved' && 'bg-green-100 text-green-700',
-                                  mySplit.status === 'paid' && 'bg-yellow-100 text-yellow-700',
+                                  'text-[11px]',
+                                  mySplit.status === 'approved'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                                    : mySplit.status === 'paid'
+                                      ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                      : 'bg-rose-50 text-rose-700 border border-rose-200/70',
                                 )}
                               >
                                 {mySplit.status === 'approved' ? 'Settled' :
@@ -770,7 +791,7 @@ export function GroupDetailClient({
                           ) : (
                             <Link
                               href={`/expenses/${expense.id}`}
-                              className="text-xs text-slate-400 hover:text-blue-600 transition-colors"
+                              className="text-xs text-slate-400 hover:text-blue-600 font-medium transition-colors"
                             >
                               View details →
                             </Link>
@@ -793,9 +814,9 @@ export function GroupDetailClient({
                                     : undefined,
                               })
                             }
-                            className="h-7 px-2.5 text-xs gap-1.5 shrink-0 border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                            className="h-7 px-2.5 text-xs gap-1.5 shrink-0 rounded-lg border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                           >
-                            <QrCode className="w-3.5 h-3.5" />
+                            <QrCode className={cn('w-3.5 h-3.5', payerQr ? 'text-emerald-600' : 'text-slate-400')} />
                             Show QR
                           </Button>
                         </div>
@@ -876,19 +897,19 @@ export function GroupDetailClient({
 
         {/* Members Tab */}
         <TabsContent value="members" className="mt-3 sm:mt-4">
-          <Card className="border-0 shadow-sm bg-white">
+          <Card className="surface-card rounded-xl">
             <CardContent className="divide-y divide-slate-100 p-0">
               {group.members.map((member) => (
-                <div key={member.id} className="flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3">
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <Avatar className="w-8 sm:w-9 h-8 sm:h-9 shrink-0">
+                <div key={member.id} className="flex items-center justify-between px-4 py-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar className="w-9 h-9 shrink-0">
                       <AvatarImage src={member.user.avatar_url ?? undefined} />
                       <AvatarFallback className="bg-blue-100 text-blue-700 font-semibold text-sm">
                         {member.user.name[0].toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <div className="font-medium text-sm sm:text-base text-slate-900 flex items-center gap-2 flex-wrap">
+                      <div className="font-medium text-sm text-slate-900 flex items-center gap-2 flex-wrap">
                         <span className="truncate">{member.user.name}</span>
                         {member.user_id === currentUserId && (
                           <span className="text-xs text-slate-400 shrink-0">(you)</span>
@@ -898,6 +919,12 @@ export function GroupDetailClient({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    {member.user.bank_qr && (
+                      <Badge variant="secondary" className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200/70 gap-1">
+                        <QrCode className="w-3 h-3" />
+                        <span className="hidden sm:inline">QR</span>
+                      </Badge>
+                    )}
                     {member.role === 'admin' && (
                       <Badge variant="secondary" className="text-xs gap-1">
                         <Crown className="w-3 h-3" />
@@ -920,11 +947,11 @@ export function GroupDetailClient({
         {/* Leaderboard Tab */}
         <TabsContent value="leaderboard" className="mt-3 sm:mt-4">
           <div className="space-y-3">
-            <Card className="border-0 shadow-sm bg-white">
-              <CardContent className="p-4">
+            <Card className="surface-card rounded-xl">
+              <CardContent className="p-4 sm:p-5">
                 <p className="text-sm text-slate-600 mb-4">View the complete leaderboard with detailed analytics and comparisons for this month.</p>
                 <Link href={`/groups/${group.id}/leaderboard`}>
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700 gap-2">
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700 gap-2 rounded-xl">
                     <Trophy className="w-4 h-4" />
                     View Full Leaderboard
                     <ChevronRight className="w-4 h-4" />
@@ -938,7 +965,7 @@ export function GroupDetailClient({
 
         {/* All Balances Tab */}
         <TabsContent value="balances" className="mt-3 sm:mt-4">
-          <Card className="border-0 shadow-sm bg-white">
+          <Card className="surface-card rounded-xl">
             <CardHeader className="pb-2 sm:pb-4">
               <CardTitle className="text-sm sm:text-base">Balance Summary</CardTitle>
             </CardHeader>
@@ -952,17 +979,17 @@ export function GroupDetailClient({
                         {b.user.name[0]}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-sm text-slate-900">
                       {b.user.name}
-                      {b.userId === currentUserId && <span className="text-slate-400 ml-1 font-normal text-sm">(you)</span>}
+                      {b.userId === currentUserId && <span className="text-slate-400 ml-1 font-normal text-xs">(you)</span>}
                     </span>
                   </div>
                   <div className="text-right">
                     <div className={cn(
-                      'font-semibold',
-                      b.netBalance > 0 ? 'text-green-600' : b.netBalance < 0 ? 'text-red-600' : 'text-slate-400'
+                      'font-semibold tabular-nums text-sm',
+                      b.netBalance > 0 ? 'text-emerald-600' : b.netBalance < 0 ? 'text-rose-600' : 'text-slate-400'
                     )}>
-                      {b.netBalance >= 0 ? '+' : ''}{formatCurrency(b.netBalance)}
+                      {b.netBalance > 0 ? '+' : ''}{formatCurrency(b.netBalance)}
                     </div>
                     <div className="text-xs text-slate-400">
                       {b.netBalance > 0 ? 'to receive' : b.netBalance < 0 ? 'to pay' : 'settled'}

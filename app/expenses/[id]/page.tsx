@@ -14,7 +14,7 @@ export default async function ExpenseDetailPage({ params }: { params: { id: stri
   if (!expense) notFound();
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-2xl">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
       <div className="mb-4 sm:mb-6">
         <Link
           href={`/groups/${expense.group_id}`}
