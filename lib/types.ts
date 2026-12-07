@@ -177,3 +177,9 @@ export type GroupUnsettledExpense = {
     status: 'pending' | 'paid' | 'approved';
   }[];
 };
+
+export type UserMonthlyExpense = Expense & {
+  group: { id: string; name: string };
+  payer: User;
+  splits: ExpenseSplit[];
+};

@@ -39,9 +39,9 @@ interface Props {
 }
 
 const statusConfig = {
-  pending: { label: 'Pending', className: 'bg-orange-100 text-orange-700', icon: Clock },
-  paid: { label: 'Awaiting Approval', className: 'bg-yellow-100 text-yellow-700', icon: CreditCard },
-  approved: { label: 'Settled', className: 'bg-green-100 text-green-700', icon: CheckCircle },
+  pending: { label: 'Pending', className: 'bg-error-container text-on-error-container', icon: Clock },
+  paid: { label: 'Awaiting Approval', className: 'bg-warning-container text-on-warning-container', icon: CreditCard },
+  approved: { label: 'Settled', className: 'bg-secondary-container text-on-secondary-container', icon: CheckCircle },
 };
 
 export function ExpenseDetailClient({ expense, currentUserId }: Props) {
@@ -113,30 +113,30 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Expense Header */}
-      <Card className="surface-card rounded-xl">
-        <CardContent className="p-4 sm:p-5">
+      <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
+        <CardContent className="p-5">
           <div className="flex items-start justify-between gap-3 sm:gap-4">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
-                <Receipt className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
+              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary-container text-on-primary-container rounded-sm flex items-center justify-center shrink-0 mt-0.5">
+                <Receipt className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">{expense.title}</h1>
-                <div className="flex items-center gap-2 mt-1 text-xs sm:text-sm text-slate-500 flex-wrap">
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                <h1 className="font-headline text-lg sm:text-xl font-semibold text-on-surface tracking-[-0.2px] truncate">{expense.title}</h1>
+                <div className="flex items-center gap-2 mt-1 text-xs sm:text-sm text-on-surface-variant flex-wrap">
+                  <span className="flex items-center gap-1 font-mono text-xs">
+                    <Calendar className="w-3.5 h-3.5" />
                     {format(new Date(expense.date), 'MMM d, yyyy')}
                   </span>
                 </div>
               </div>
             </div>
             <div className="text-right shrink-0">
-              <div className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="font-mono text-xl sm:text-2xl font-semibold text-on-surface tabular-nums">
                 {formatCurrency(expense.total_amount)}
               </div>
-              <div className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              <div className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
                 <span className="hidden sm:inline">Paid by </span>
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-on-surface">
                   {iAmPayer ? 'you' : expense.payer.name.split(' ')[0]}
                 </span>
               </div>
@@ -144,24 +144,24 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
           </div>
 
           {expense.notes && (
-            <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100">
-              <p className="text-xs sm:text-sm text-slate-500">{expense.notes}</p>
+            <div className="mt-4 pt-4 border-t border-outline-variant">
+              <p className="text-xs sm:text-sm text-on-surface-variant">{expense.notes}</p>
             </div>
           )}
 
           {/* Summary bars */}
-          <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-3 gap-2 sm:gap-4 text-center text-xs sm:text-sm">
+          <div className="mt-4 pt-4 border-t border-outline-variant grid grid-cols-3 gap-2 sm:gap-4 text-center text-xs sm:text-sm">
             <div>
-              <div className="font-bold text-slate-900 tabular-nums">{formatCurrency(expense.total_amount)}</div>
-              <div className="text-xs text-slate-400 mt-0.5">Total</div>
+              <div className="font-mono font-semibold text-on-surface tabular-nums">{formatCurrency(expense.total_amount)}</div>
+              <div className="text-xs text-on-surface-variant mt-0.5">Total</div>
             </div>
             <div>
-              <div className="font-bold text-emerald-600 tabular-nums">{formatCurrency(settledAmount)}</div>
-              <div className="text-xs text-slate-400 mt-0.5">Settled</div>
+              <div className="font-mono font-semibold text-secondary tabular-nums">{formatCurrency(settledAmount)}</div>
+              <div className="text-xs text-on-surface-variant mt-0.5">Settled</div>
             </div>
             <div>
-              <div className="font-bold text-rose-600 tabular-nums">{formatCurrency(pendingAmount)}</div>
-              <div className="text-xs text-slate-400 mt-0.5">Pending</div>
+              <div className="font-mono font-semibold text-error tabular-nums">{formatCurrency(pendingAmount)}</div>
+              <div className="text-xs text-on-surface-variant mt-0.5">Pending</div>
             </div>
           </div>
         </CardContent>
@@ -169,21 +169,21 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
 
       {/* My Action (if I'm not the payer and have a pending split) */}
       {mySplit && !iAmPayer && mySplit.status === 'pending' && (
-        <Card className="border-2 border-blue-200 bg-blue-50/50 shadow-none">
-          <CardContent className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <Card className="border border-outline-variant bg-primary-container shadow-none rounded">
+          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="min-w-0">
-              <div className="font-semibold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
-                <CreditCard className="w-4 h-4 text-blue-600 shrink-0" />
-                Your share: {formatCurrency(Number(mySplit.amount_owed))}
+              <div className="font-semibold text-on-primary-container flex items-center gap-2 text-sm sm:text-base">
+                <CreditCard className="w-4 h-4 shrink-0" />
+                Your share: <span className="font-mono tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span>
               </div>
-              <div className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              <div className="text-xs sm:text-sm text-on-primary-container/80 mt-0.5">
                 Mark as paid once you send the money
               </div>
             </div>
             <Button
               onClick={() => handleMarkPaid(mySplit.id)}
               disabled={loadingAction === `pay-${mySplit.id}`}
-              className="shrink-0 bg-blue-600 hover:bg-blue-700 w-full sm:w-auto text-sm"
+              className="shrink-0 bg-primary text-on-primary hover:opacity-90 w-full sm:w-auto text-sm rounded-sm"
             >
               {loadingAction === `pay-${mySplit.id}` ? (
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
@@ -195,28 +195,28 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
       )}
 
       {mySplit && !iAmPayer && mySplit.status === 'paid' && (
-        <Card className="border-2 border-yellow-200 bg-yellow-50/50 shadow-none">
-          <CardContent className="p-3 sm:p-4">
-            <div className="font-semibold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
-              <Clock className="w-4 h-4 text-yellow-600 shrink-0" />
+        <Card className="border border-outline-variant bg-warning-container shadow-none rounded">
+          <CardContent className="p-4">
+            <div className="font-semibold text-on-warning-container flex items-center gap-2 text-sm sm:text-base">
+              <Clock className="w-4 h-4 shrink-0" />
               Awaiting confirmation
             </div>
-            <div className="text-xs sm:text-sm text-slate-500 mt-1">
-              Your payment of {formatCurrency(Number(mySplit.amount_owed))} is waiting for approval from {expense.payer.name.split(' ')[0]}.
+            <div className="text-xs sm:text-sm text-on-warning-container/85 mt-1">
+              Your payment of <span className="font-mono tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span> is waiting for approval from {expense.payer.name.split(' ')[0]}.
             </div>
           </CardContent>
         </Card>
       )}
 
       {mySplit && !iAmPayer && mySplit.status === 'approved' && (
-        <Card className="border-2 border-green-200 bg-green-50/50 shadow-none">
-          <CardContent className="p-3 sm:p-4">
-            <div className="font-semibold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
-              <CheckCircle className="w-4 h-4 text-green-600 shrink-0" />
+        <Card className="border border-outline-variant bg-secondary-container shadow-none rounded">
+          <CardContent className="p-4">
+            <div className="font-semibold text-on-secondary-container flex items-center gap-2 text-sm sm:text-base">
+              <CheckCircle className="w-4 h-4 shrink-0" />
               Payment settled
             </div>
-            <div className="text-xs sm:text-sm text-slate-500 mt-1">
-              Your payment of {formatCurrency(Number(mySplit.amount_owed))} has been approved.
+            <div className="text-xs sm:text-sm text-on-secondary-container/85 mt-1">
+              Your payment of <span className="font-mono tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span> has been approved.
             </div>
           </CardContent>
         </Card>
@@ -225,19 +225,17 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
       {/* Payer's own share (if they are part of the splits) */}
       {mySplit && iAmPayer && (
         <Card className={cn(
-          "border-2 shadow-none",
-          mySplit.status === 'pending' && "border-orange-200 bg-orange-50/50",
-          mySplit.status === 'paid' && "border-yellow-200 bg-yellow-50/50",
-          mySplit.status === 'approved' && "border-green-200 bg-green-50/50"
+          "border border-outline-variant shadow-none rounded",
+          mySplit.status === 'pending' && "bg-surface-container-low",
+          mySplit.status === 'paid' && "bg-warning-container",
+          mySplit.status === 'approved' && "bg-secondary-container"
         )}>
-          <CardContent className="p-3 sm:p-4">
-            <div className="font-semibold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
-              <CreditCard className="w-4 h-4 shrink-0" style={{
-                color: mySplit.status === 'pending' ? '#ea580c' : mySplit.status === 'paid' ? '#ca8a04' : '#16a34a'
-              }} />
-              Your responsibility: {formatCurrency(Number(mySplit.amount_owed))}
+          <CardContent className="p-4">
+            <div className="font-semibold text-on-surface flex items-center gap-2 text-sm sm:text-base">
+              <CreditCard className="w-4 h-4 shrink-0 text-primary" />
+              Your responsibility: <span className="font-mono tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span>
             </div>
-            <div className="text-xs sm:text-sm text-slate-500 mt-1">
+            <div className="text-xs sm:text-sm text-on-surface-variant mt-1">
               {mySplit.status === 'pending' && 'You paid this full amount'}
               {mySplit.status === 'paid' && 'You paid this amount - awaiting your own approval'}
               {mySplit.status === 'approved' && 'Settled'}
@@ -248,10 +246,10 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
 
       {/* Payer Bank QR (shown whenever the payer has uploaded a QR code) */}
       {expense.payer?.bank_qr && (
-        <Card className="surface-card rounded-xl overflow-hidden">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none overflow-hidden">
           <CardHeader className="pb-2 sm:pb-3">
-            <CardTitle className="text-sm sm:text-base flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-blue-600" />
+            <CardTitle className="text-sm sm:text-base flex items-center gap-2 text-on-surface">
+              <QrCode className="w-4 h-4 text-primary" />
               {iAmPayer
                 ? 'Your Payment QR Code'
                 : `Pay ${expense.payer.name.split(' ')[0]} via Bank QR`}
@@ -262,29 +260,29 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
               <DialogTrigger asChild>
                 <button
                   type="button"
-                  className="group relative p-2.5 bg-white rounded-xl border border-slate-200 shadow-sm hover:border-blue-400 transition-colors shrink-0"
+                  className="group relative p-2.5 bg-surface-container-lowest rounded border border-outline-variant hover:border-primary transition-colors duration-state-change ease-state-change shrink-0"
                   title="Click to enlarge QR code"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={expense.payer.bank_qr}
                     alt={`${expense.payer.name} Bank QR`}
-                    className="w-36 h-36 sm:w-40 sm:h-40 object-contain rounded-lg"
+                    className="w-36 h-36 sm:w-40 sm:h-40 object-contain rounded-sm"
                   />
-                  <span className="absolute bottom-2 right-2 p-1 rounded-md bg-slate-900/75 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="absolute bottom-2 right-2 p-1 rounded-sm bg-inverse-surface text-inverse-on-surface opacity-0 group-hover:opacity-100 transition-opacity">
                     <Maximize2 className="w-3.5 h-3.5" />
                   </span>
                 </button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-sm">
+              <DialogContent className="sm:max-w-sm bg-surface-container-lowest border-outline-variant rounded">
                 <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2 text-base">
-                    <QrCode className="w-4 h-4 text-blue-600" />
+                  <DialogTitle className="flex items-center gap-2 text-base text-on-surface">
+                    <QrCode className="w-4 h-4 text-primary" />
                     {expense.payer.name}&apos;s Bank QR
                   </DialogTitle>
                 </DialogHeader>
                 <div className="flex flex-col items-center gap-3 py-2">
-                  <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                  <div className="p-3 bg-surface-container-lowest rounded border border-outline-variant">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={expense.payer.bank_qr}
@@ -293,7 +291,7 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                     />
                   </div>
                   {!iAmPayer && mySplit && mySplit.status === 'pending' && (
-                    <div className="text-sm font-semibold text-slate-800">
+                    <div className="font-mono text-sm font-semibold text-on-surface tabular-nums">
                       Amount due: {formatCurrency(Number(mySplit.amount_owed))}
                     </div>
                   )}
@@ -302,13 +300,13 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
             </Dialog>
 
             <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
-              <div className="text-sm font-medium text-slate-900">
+              <div className="text-sm font-medium text-on-surface">
                 {iAmPayer
                   ? 'Group members can scan this QR code to pay their share.'
                   : `Scan with your banking or wallet app to pay ${expense.payer.name}.`}
               </div>
               {!iAmPayer && mySplit && mySplit.status === 'pending' && (
-                <div className="text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-1.5 inline-block">
+                <div className="font-mono text-xs sm:text-sm font-semibold text-on-primary-container bg-primary-container border border-outline-variant rounded-sm px-3 py-1.5 inline-block tabular-nums">
                   Your pending share: {formatCurrency(Number(mySplit.amount_owed))}
                 </div>
               )}
@@ -319,7 +317,7 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Button type="button" variant="outline" size="sm" className="text-xs">
+                  <Button type="button" variant="outline" size="sm" className="text-xs rounded-sm border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low">
                     <Download className="w-3.5 h-3.5 mr-1.5" />
                     Save QR
                   </Button>
@@ -331,11 +329,11 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
       )}
 
       {/* Splits List */}
-      <Card className="surface-card rounded-xl">
+      <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
         <CardHeader className="pb-2 sm:pb-4">
-          <CardTitle className="text-sm sm:text-base">Split Breakdown</CardTitle>
+          <CardTitle className="text-sm sm:text-base text-on-surface">Split Breakdown</CardTitle>
         </CardHeader>
-        <CardContent className="divide-y divide-slate-100 p-0">
+        <CardContent className="divide-y divide-outline-variant p-0">
           {expense.splits.map((split) => {
             const config = statusConfig[split.status];
             const StatusIcon = config.icon;
@@ -371,8 +369,8 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 sm:gap-3 shrink-0">
-                    <div className="text-right sm:text-right">
-                      <div className="font-semibold text-sm sm:text-base text-slate-900">
+                    <div className="text-right">
+                      <div className="font-mono font-semibold text-sm sm:text-base text-on-surface tabular-nums">
                         {formatCurrency(Number(split.amount_owed))}
                       </div>
                       <div className={cn('inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full mt-0.5', config.className)}>

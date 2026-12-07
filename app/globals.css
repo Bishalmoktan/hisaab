@@ -4,31 +4,31 @@
 
 @layer base {
   :root {
-    --background: 210 25% 97.5%;
-    --foreground: 222 47% 11%;
+    --background: 40 43% 97%;
+    --foreground: 90 3% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 90 3% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 221 83% 50%;
+    --popover-foreground: 90 3% 11%;
+    --primary: 26 100% 28%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 33% 95%;
-    --secondary-foreground: 222 47% 20%;
-    --muted: 210 33% 96%;
-    --muted-foreground: 215 18% 46%;
-    --accent: 214 40% 94%;
-    --accent-foreground: 222 47% 18%;
-    --destructive: 348 83% 52%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 214 25% 89%;
-    --input: 214 25% 89%;
-    --ring: 221 83% 50%;
-    --radius: 0.75rem;
-    --chart-1: 221 83% 50%;
-    --chart-2: 160 65% 38%;
-    --chart-3: 32 85% 52%;
-    --chart-4: 43 74% 55%;
-    --chart-5: 348 75% 52%;
+    --secondary: 86 62% 25%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 40 16% 93%;
+    --muted-foreground: 22 21% 28%;
+    --accent: 40 20% 95%;
+    --accent-foreground: 90 3% 11%;
+    --destructive: 0 75% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 40 12% 88%;
+    --input: 40 12% 88%;
+    --ring: 26 100% 28%;
+    --radius: 0.5rem;
+    --chart-1: 26 100% 28%;
+    --chart-2: 86 62% 25%;
+    --chart-3: 205 100% 30%;
+    --chart-4: 29 100% 30%;
+    --chart-5: 0 75% 42%;
   }
 }
 
@@ -38,19 +38,19 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-surface text-on-surface font-body antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 
   ::selection {
-    background-color: hsl(var(--primary) / 0.16);
-    color: hsl(var(--foreground));
+    background-color: #FFEDE5;
+    color: #532200;
   }
 }
 
 @layer components {
   .surface-card {
-    @apply bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)];
+    @apply bg-surface-container-lowest border border-outline-variant rounded;
   }
 }
 
@@ -63,9 +63,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--border));
+  background: #E4E2DE;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
+  background: #897267;
 }

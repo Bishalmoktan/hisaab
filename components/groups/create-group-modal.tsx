@@ -51,7 +51,7 @@ export function CreateGroupModal() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-blue-600 hover:bg-blue-700">
+        <Button className="gap-2 bg-primary text-on-primary hover:opacity-90 rounded-sm">
           <Plus className="w-4 h-4" />
           New Group
         </Button>
@@ -90,7 +90,7 @@ export function CreateGroupModal() {
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading || !name.trim()} className="bg-blue-600 hover:bg-blue-700">
+            <Button type="submit" disabled={loading || !name.trim()} className="bg-primary text-on-primary hover:opacity-90 rounded-sm">
               {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Create Group
             </Button>

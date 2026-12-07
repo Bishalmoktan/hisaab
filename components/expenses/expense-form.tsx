@@ -322,7 +322,7 @@ export function ExpenseForm({ groupId, groupName, members, currentUserId }: Prop
         <Button
           type="submit"
           disabled={!canSubmit || loading}
-          className="flex-1 bg-blue-600 hover:bg-blue-700 text-sm"
+          className="flex-1 bg-primary text-on-primary hover:opacity-90 text-sm rounded-sm"
         >
           {loading ? (
             <><Loader2 className="w-4 h-4 animate-spin mr-2" /><span className="hidden sm:inline">Saving</span><span className="sm:hidden">Save</span></>

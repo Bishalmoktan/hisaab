@@ -306,21 +306,21 @@ export function GroupDetailClient({
     switch (status) {
       case 'pending':
         return (
-          <Badge variant="destructive" className="text-xs bg-red-100 text-red-700">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-error-container text-on-error-container">
             Pending
-          </Badge>
+          </span>
         );
       case 'paid':
         return (
-          <Badge variant="secondary" className="text-xs bg-yellow-100 text-yellow-700">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning-container text-on-warning-container">
             Awaiting approval
-          </Badge>
+          </span>
         );
       case 'approved':
         return (
-          <Badge variant="secondary" className="text-xs bg-green-100 text-green-700">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-secondary-container text-on-secondary-container">
             Settled
-          </Badge>
+          </span>
         );
       default:
         return null;
@@ -328,365 +328,378 @@ export function GroupDetailClient({
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-blue-50 border border-blue-100 rounded-2xl flex items-center justify-center text-blue-700 text-xl sm:text-2xl font-bold shrink-0">
+    <div className="max-w-5xl mx-auto px-5 py-6 lg:px-8 lg:py-8 space-y-6">
+      {/* Contextual Group Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded bg-primary text-on-primary flex items-center justify-center shrink-0 font-headline text-[20px] font-semibold">
             {group.name[0].toUpperCase()}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex flex-col gap-1">
+            <h1 className="font-headline text-[26px] font-semibold leading-[32px] tracking-[-0.4px] text-on-surface truncate">
+              {group.name}
+            </h1>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight truncate">
-                {group.name}
-              </h1>
-              {isAdmin && (
-                <Badge variant="secondary" className="text-[11px] bg-slate-100 text-slate-600">
-                  Admin
-                </Badge>
-              )}
-            </div>
-            {group.description && (
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 line-clamp-2">
-                {group.description}
-              </p>
-            )}
-            <div className="flex items-center gap-1.5 mt-1.5">
-              <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="text-xs text-slate-500 font-medium">
+              <span className="inline-flex items-center gap-1 text-[13px] text-on-surface-variant">
+                <Users className="w-3.5 h-3.5 shrink-0" />
                 {group.members.length} member{group.members.length !== 1 ? 's' : ''}
               </span>
+              {isAdmin && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium">
+                  Admin
+                </span>
+              )}
+              {group.description && (
+                <span className="text-[13px] text-on-surface-variant truncate max-w-xs hidden sm:inline">
+                  · {group.description}
+                </span>
+              )}
             </div>
           </div>
         </div>
-        <Link href={`/groups/${group.id}/expenses/new`} className="shrink-0 w-full sm:w-auto">
-          <Button className="gap-2 bg-blue-600 hover:bg-blue-700 w-full sm:w-auto rounded-xl shadow-sm">
+        <Link href={`/groups/${group.id}/expenses/new`} className="shrink-0 self-start sm:self-auto">
+          <Button className="gap-2 bg-primary text-on-primary hover:opacity-90 rounded-sm">
             <Plus className="w-4 h-4" />
             <span>Add Expense</span>
           </Button>
         </Link>
-      </div>
+      </header>
 
-      {/* Balance Summary */}
+      {/* 3-Column Group Balance Strip */}
       {myBalance && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Card className="surface-card rounded-xl">
-            <CardContent className="p-4">
-              <div className="text-xs font-medium text-slate-500 mb-1">You Owe in Group</div>
-              <div className="text-lg sm:text-xl font-bold text-rose-600 tabular-nums">
-                {formatCurrency(myBalance.totalOwed)}
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="surface-card rounded-xl">
-            <CardContent className="p-4">
-              <div className="text-xs font-medium text-slate-500 mb-1">Owed to You</div>
-              <div className="text-lg sm:text-xl font-bold text-emerald-600 tabular-nums">
-                {formatCurrency(myBalance.totalToReceive)}
-              </div>
-            </CardContent>
-          </Card>
-          <Card className={cn(
-            'rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] border',
-            myBalance.netBalance > 0
-              ? 'bg-emerald-50/50 border-emerald-200/80'
-              : myBalance.netBalance < 0
-                ? 'bg-rose-50/50 border-rose-200/80'
-                : 'bg-white border-slate-200/80'
-          )}>
-            <CardContent className="p-4">
-              <div className="text-xs font-medium text-slate-600 mb-1">Net Balance</div>
-              <div className={cn(
-                'text-lg sm:text-xl font-bold tabular-nums',
-                myBalance.netBalance > 0 ? 'text-emerald-700' : myBalance.netBalance < 0 ? 'text-rose-700' : 'text-slate-600'
-              )}>
-                {myBalance.netBalance > 0 ? '+' : ''}{formatCurrency(myBalance.netBalance)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <section aria-label="Group balance summary" className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+          <article className="h-full bg-surface-container-lowest border border-outline-variant rounded p-5 flex flex-col justify-between gap-2">
+            <h2 className="text-[13px] text-on-surface-variant">You Owe in Group</h2>
+            <p className="font-mono text-[28px] font-semibold leading-[34px] tracking-[-0.5px] text-error tabular-nums">
+              {formatCurrency(myBalance.totalOwed)}
+            </p>
+          </article>
+          <article className="h-full bg-surface-container-lowest border border-outline-variant rounded p-5 flex flex-col justify-between gap-2">
+            <h2 className="text-[13px] text-on-surface-variant">Owed to You</h2>
+            <p className="font-mono text-[28px] font-semibold leading-[34px] tracking-[-0.5px] text-secondary tabular-nums">
+              {formatCurrency(myBalance.totalToReceive)}
+            </p>
+          </article>
+          <article
+            className={cn(
+              'h-full border border-outline-variant rounded p-5 flex flex-col justify-between gap-2',
+              myBalance.netBalance > 0
+                ? 'bg-secondary-container'
+                : myBalance.netBalance < 0
+                  ? 'bg-error-container'
+                  : 'bg-surface-container-low'
+            )}
+          >
+            <h2
+              className={cn(
+                'text-[13px]',
+                myBalance.netBalance > 0
+                  ? 'text-on-secondary-container'
+                  : myBalance.netBalance < 0
+                    ? 'text-on-error-container'
+                    : 'text-on-surface-variant'
+              )}
+            >
+              Net Balance
+            </h2>
+            <p
+              className={cn(
+                'font-mono text-[28px] font-semibold leading-[34px] tracking-[-0.5px] tabular-nums',
+                myBalance.netBalance > 0
+                  ? 'text-on-secondary-container'
+                  : myBalance.netBalance < 0
+                    ? 'text-on-error-container'
+                    : 'text-on-surface'
+              )}
+            >
+              {myBalance.netBalance > 0 ? '+' : ''}
+              {formatCurrency(myBalance.netBalance)}
+            </p>
+          </article>
+        </section>
       )}
 
-      {/* Debts Section */}
+      {/* 2-Column Settlement Panels */}
       {(myDebts.length > 0 || owedToMe.length > 0) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+        <section aria-label="Settlements" className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           {myDebts.length > 0 && (
-            <Card className="surface-card rounded-xl">
-              <CardHeader className="pb-2.5 sm:pb-3">
-                <CardTitle className="text-xs sm:text-sm font-semibold text-slate-800 flex items-center gap-2">
-                  <TrendingDown className="w-4 h-4 text-rose-500" />
-                  You owe
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-0">
+            <article className="bg-surface-container-lowest border border-outline-variant rounded p-5 flex flex-col gap-4">
+              <header className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                <div className="flex items-center gap-2">
+                  <TrendingDown className="w-4 h-4 text-error" />
+                  <h2 className="text-base font-semibold text-on-surface">You owe</h2>
+                </div>
+                <span className="font-mono text-xs text-on-surface-variant tabular-nums">
+                  {myDebts.length} {myDebts.length === 1 ? 'person' : 'people'}
+                </span>
+              </header>
+              <div className="flex flex-col gap-3">
                 {myDebts.map((debt) => {
                   const status = getMyDebtStatusWithUser(debt.toUserId);
                   const recipient = group.members.find((m) => m.user_id === debt.toUserId)?.user;
                   return (
-                    <div key={`${debt.fromUserId}-${debt.toUserId}`} className="flex flex-col gap-1.5 pt-2 first:pt-0 border-t first:border-t-0 border-slate-100">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <Avatar className="w-7 h-7 shrink-0">
+                    <div
+                      key={`${debt.fromUserId}-${debt.toUserId}`}
+                      className="p-3.5 rounded-sm bg-surface-container-low border border-outline-variant flex flex-col gap-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Avatar className="w-9 h-9 shrink-0">
                             <AvatarImage src={recipient?.avatar_url ?? undefined} />
-                            <AvatarFallback className="text-xs bg-rose-100 text-rose-700 font-semibold">
+                            <AvatarFallback className="text-xs bg-error-container text-on-error-container font-medium">
                               {getUserName(debt.toUserId)[0]}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="text-xs sm:text-sm font-medium text-slate-800 truncate">{getUserName(debt.toUserId)}</span>
+                          <div className="min-w-0">
+                            <p className="text-[15px] font-semibold text-on-surface truncate">
+                              {getUserName(debt.toUserId)}
+                            </p>
+                            {status && <div className="mt-0.5">{getStatusBadge(status)}</div>}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-xs sm:text-sm font-bold text-rose-600 tabular-nums">
-                            {formatCurrency(debt.amount)}
-                          </span>
+                        <p className="font-mono text-[15px] font-semibold text-error tabular-nums shrink-0">
+                          {formatCurrency(debt.amount)}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-outline-variant">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openBreakdownModal(debt.toUserId, 'owe', debt.amount)}
+                          className="h-8 px-3 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container text-xs gap-1.5"
+                          title="View expense breakdown"
+                        >
+                          <ListOrdered className="w-3.5 h-3.5" />
+                          <span>Breakdown</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setQrDialogData({
+                              payerName: recipient?.name ?? getUserName(debt.toUserId),
+                              payerAvatarUrl: recipient?.avatar_url ?? null,
+                              bankQr: recipient?.bank_qr,
+                              isCurrentUser: false,
+                              amount: debt.amount,
+                            });
+                          }}
+                          className="h-8 w-8 p-0 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container"
+                          title="Show Bank QR"
+                          aria-label={`Show ${getUserName(debt.toUserId)} payment QR code`}
+                        >
+                          <QrCode className={cn('w-4 h-4', recipient?.bank_qr ? 'text-secondary' : 'text-on-surface-variant')} />
+                        </Button>
+                        {status === 'pending' && (
                           <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openBreakdownModal(debt.toUserId, 'owe', debt.amount)}
-                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1 rounded-lg"
-                            title="View expense breakdown"
-                          >
-                            <ListOrdered className="w-3.5 h-3.5" />
-                            <span className="hidden md:inline">Breakdown</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setQrDialogData({
-                                payerName: recipient?.name ?? getUserName(debt.toUserId),
-                                payerAvatarUrl: recipient?.avatar_url ?? null,
-                                bankQr: recipient?.bank_qr,
-                                isCurrentUser: false,
-                                amount: debt.amount,
-                              });
-                            }}
-                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1 rounded-lg relative"
-                            title="Show Bank QR"
-                          >
-                            <QrCode className={cn('w-3.5 h-3.5', recipient?.bank_qr ? 'text-emerald-600' : 'text-slate-500')} />
-                            <span className="hidden md:inline">QR</span>
-                          </Button>
-                          {status === "pending" && <Button
                             onClick={() => handleMarkAsPaidForUser(debt.toUserId)}
                             disabled={loadingDebtUsers.has(debt.toUserId)}
-                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-xs h-7 px-2 sm:h-8 sm:px-2.5 rounded-lg"
+                            className="h-8 px-3.5 rounded-sm bg-primary text-on-primary hover:opacity-90 disabled:opacity-50 text-xs"
                             size="sm"
                           >
-                            {loadingDebtUsers.has(debt.toUserId) ? (
-                              <span>...</span>
-                            ) : (
-                              <>
-                                <span className="hidden sm:inline">Mark Paid</span>
-                                <span className="sm:hidden">Paid</span>
-                              </>
-                            )}
-                          </Button>}
-                        </div>
+                            {loadingDebtUsers.has(debt.toUserId) ? '...' : 'Mark Paid'}
+                          </Button>
+                        )}
                       </div>
-                      {status && (
-                        <div className="flex justify-end">
-                          {getStatusBadge(status)}
-                        </div>
-                      )}
                     </div>
                   );
                 })}
-              </CardContent>
-            </Card>
+              </div>
+            </article>
           )}
 
           {owedToMe.length > 0 && (
-            <Card className="surface-card rounded-xl">
-              <CardHeader className="pb-2.5 sm:pb-3">
-                <CardTitle className="text-xs sm:text-sm font-semibold text-slate-800 flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-emerald-500" />
-                  Owed to you
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-0">
+            <article className="bg-surface-container-lowest border border-outline-variant rounded p-5 flex flex-col gap-4">
+              <header className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-secondary" />
+                  <h2 className="text-base font-semibold text-on-surface">Owed to you</h2>
+                </div>
+                <span className="font-mono text-xs text-on-surface-variant tabular-nums">
+                  {owedToMe.length} {owedToMe.length === 1 ? 'person' : 'people'}
+                </span>
+              </header>
+              <div className="divide-y divide-outline-variant">
                 {owedToMe.map((debt) => {
                   const status = getOwedToMeStatusFromUser(debt.fromUserId);
                   const shouldShowApprove = status === 'paid';
                   const debtor = group.members.find((m) => m.user_id === debt.fromUserId)?.user;
                   return (
-                    <div key={`${debt.fromUserId}-${debt.toUserId}`} className="flex flex-col gap-1.5 pt-2 first:pt-0 border-t first:border-t-0 border-slate-100">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <Avatar className="w-7 h-7 shrink-0">
-                            <AvatarImage src={debtor?.avatar_url ?? undefined} />
-                            <AvatarFallback className="text-xs bg-emerald-100 text-emerald-700 font-semibold">
-                              {getUserName(debt.fromUserId)[0]}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-xs sm:text-sm font-medium text-slate-800 truncate">{getUserName(debt.fromUserId)}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-xs sm:text-sm font-bold text-emerald-600 tabular-nums">
-                            {formatCurrency(debt.amount)}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openBreakdownModal(debt.fromUserId, 'owed', debt.amount)}
-                            className="text-xs h-7 px-2 sm:h-8 sm:px-2.5 gap-1 rounded-lg"
-                            title="View expense breakdown"
-                          >
-                            <ListOrdered className="w-3.5 h-3.5" />
-                            <span className="hidden md:inline">Breakdown</span>
-                          </Button>
-                          {shouldShowApprove && (
-                            <Button
-                              onClick={() => handleApprovePaymentsFromUser(debt.fromUserId)}
-                              disabled={loadingOwedUsers.has(debt.fromUserId)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-xs h-7 px-2 sm:h-8 sm:px-3 rounded-lg"
-                              size="sm"
-                            >
-                              {loadingOwedUsers.has(debt.fromUserId) ? (
-                                <span>...</span>
-                              ) : (
-                                <>
-                                  <span className="hidden sm:inline">Approve</span>
-                                  <span className="sm:hidden">✓</span>
-                                </>
-                              )}
-                            </Button>
-                          )}
+                    <div
+                      key={`${debt.fromUserId}-${debt.toUserId}`}
+                      className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Avatar className="w-8 h-8 shrink-0">
+                          <AvatarImage src={debtor?.avatar_url ?? undefined} />
+                          <AvatarFallback className="text-xs bg-secondary-container text-on-secondary-container font-medium">
+                            {getUserName(debt.fromUserId)[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="text-sm text-on-surface truncate">
+                            {getUserName(debt.fromUserId)}
+                          </p>
+                          <div className="mt-0.5">
+                            {status ? (
+                              getStatusBadge(status)
+                            ) : (
+                              <span className="text-xs text-on-surface-variant">Pending</span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                      {status && (
-                        <div className="flex justify-end">
-                          {getStatusBadge(status)}
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <span className="font-mono text-[15px] font-semibold text-secondary tabular-nums">
+                          {formatCurrency(debt.amount)}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openBreakdownModal(debt.fromUserId, 'owed', debt.amount)}
+                          className="h-8 px-2.5 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container-low text-xs gap-1"
+                          title="View expense breakdown"
+                        >
+                          <ListOrdered className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Breakdown</span>
+                        </Button>
+                        {shouldShowApprove && (
+                          <Button
+                            onClick={() => handleApprovePaymentsFromUser(debt.fromUserId)}
+                            disabled={loadingOwedUsers.has(debt.fromUserId)}
+                            className="h-8 px-3 rounded-sm bg-secondary text-on-secondary hover:opacity-90 text-xs"
+                            size="sm"
+                          >
+                            {loadingOwedUsers.has(debt.fromUserId) ? '...' : 'Approve'}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
-              </CardContent>
-            </Card>
+              </div>
+            </article>
           )}
-        </div>
+        </section>
       )}
 
       {/* Tabs: Expenses | Members | Leaderboard | Balances */}
       <Tabs defaultValue="expenses" className="w-full">
-        <TabsList className="bg-slate-100 w-full grid grid-cols-4">
-          <TabsTrigger value="expenses" className="gap-1 sm:gap-2 text-xs sm:text-sm">
-            <Receipt className="w-3 h-3 sm:w-4 sm:h-4" />
+        <TabsList className="bg-surface-container border border-outline-variant w-full grid grid-cols-4 p-1 h-auto rounded">
+          <TabsTrigger value="expenses" className="gap-1.5 text-xs sm:text-sm py-2 rounded-sm data-[state=active]:bg-surface-container-lowest data-[state=active]:text-on-surface data-[state=active]:shadow-none text-on-surface-variant">
+            <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span className="hidden sm:inline">Expenses</span>
-            <span className="sm:hidden">({initialExpensesPage.totalCount})</span>
-            <span className="hidden sm:inline">({initialExpensesPage.totalCount})</span>
+            <span className="font-mono text-xs">({initialExpensesPage.totalCount})</span>
           </TabsTrigger>
-          <TabsTrigger value="leaderboard" className="gap-1 sm:gap-2 text-xs sm:text-sm">
-            <Trophy className="w-3 h-3 sm:w-4 sm:h-4" />
+          <TabsTrigger value="leaderboard" className="gap-1.5 text-xs sm:text-sm py-2 rounded-sm data-[state=active]:bg-surface-container-lowest data-[state=active]:text-on-surface data-[state=active]:shadow-none text-on-surface-variant">
+            <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span className="hidden sm:inline">Leaderboard</span>
             <span className="sm:hidden">Board</span>
           </TabsTrigger>
-          <TabsTrigger value="members" className="gap-1 sm:gap-2 text-xs sm:text-sm">
-            <Users className="w-3 h-3 sm:w-4 sm:h-4" />
+          <TabsTrigger value="members" className="gap-1.5 text-xs sm:text-sm py-2 rounded-sm data-[state=active]:bg-surface-container-lowest data-[state=active]:text-on-surface data-[state=active]:shadow-none text-on-surface-variant">
+            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span className="hidden sm:inline">Members</span>
-            <span className="sm:hidden">({group.members.length})</span>
-            <span className="hidden sm:inline">({group.members.length})</span>
+            <span className="font-mono text-xs">({group.members.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="balances" className="text-xs sm:text-sm">
+          <TabsTrigger value="balances" className="text-xs sm:text-sm py-2 rounded-sm data-[state=active]:bg-surface-container-lowest data-[state=active]:text-on-surface data-[state=active]:shadow-none text-on-surface-variant">
             <span className="hidden sm:inline">All Balances</span>
             <span className="sm:hidden">Balances</span>
           </TabsTrigger>
         </TabsList>
 
         {/* Expenses Tab */}
-        <TabsContent value="expenses" className="mt-3 sm:mt-4 space-y-3">
+        <TabsContent value="expenses" className="mt-4 space-y-4">
           {/* Filter & Search Bar */}
-          <Card className="surface-card rounded-xl">
-            <CardContent className="p-3 flex flex-col sm:flex-row gap-2 sm:items-center">
-              <div className="relative flex-1 min-w-0">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search expenses by title..."
-                  className="pl-9 h-9 text-xs sm:text-sm"
-                />
-              </div>
+          <div className="bg-surface-container-lowest border border-outline-variant rounded p-3 flex flex-col sm:flex-row gap-3 sm:items-center">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search expenses by title..."
+                className="pl-9 h-9 text-sm rounded-sm bg-surface-container-low border-outline-variant text-on-surface placeholder:text-on-surface-variant"
+              />
+            </div>
 
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                <Select
-                  value={paidByFilter}
-                  onValueChange={(val) => {
-                    setPaidByFilter(val);
-                    fetchExpensesPage(1, searchInput, val, statusFilter);
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+              <Select
+                value={paidByFilter}
+                onValueChange={(val) => {
+                  setPaidByFilter(val);
+                  fetchExpensesPage(1, searchInput, val, statusFilter);
+                }}
+              >
+                <SelectTrigger className="h-9 text-sm rounded-sm bg-surface-container-low border-outline-variant w-full sm:w-[155px]">
+                  <SelectValue placeholder="Paid by" />
+                </SelectTrigger>
+                <SelectContent className="bg-surface-container-lowest border-outline-variant">
+                  <SelectItem value="all">All payers</SelectItem>
+                  {group.members.map((m) => (
+                    <SelectItem key={m.user_id} value={m.user_id}>
+                      {m.user_id === currentUserId ? 'Paid by you' : m.user.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  const nextStatus = val as NonNullable<GroupExpensesFilter['status']>;
+                  setStatusFilter(nextStatus);
+                  fetchExpensesPage(1, searchInput, paidByFilter, nextStatus);
+                }}
+              >
+                <SelectTrigger className="h-9 text-sm rounded-sm bg-surface-container-low border-outline-variant w-full sm:w-[165px]">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent className="bg-surface-container-lowest border-outline-variant">
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="unsettled">Unsettled</SelectItem>
+                  <SelectItem value="my_pending">My share pending</SelectItem>
+                  <SelectItem value="paid">Awaiting approval</SelectItem>
+                  <SelectItem value="approved">Settled</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearchInput('');
+                    setPaidByFilter('all');
+                    setStatusFilter('all');
+                    fetchExpensesPage(1, '', 'all', 'all');
                   }}
+                  className="h-9 px-2.5 text-xs text-on-surface-variant hover:text-on-surface shrink-0"
+                  title="Clear filters"
                 >
-                  <SelectTrigger className="h-9 text-xs sm:text-sm w-full sm:w-[155px]">
-                    <SelectValue placeholder="Paid by" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All payers</SelectItem>
-                    {group.members.map((m) => (
-                      <SelectItem key={m.user_id} value={m.user_id}>
-                        {m.user_id === currentUserId ? 'Paid by you' : m.user.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select
-                  value={statusFilter}
-                  onValueChange={(val) => {
-                    const nextStatus = val as NonNullable<GroupExpensesFilter['status']>;
-                    setStatusFilter(nextStatus);
-                    fetchExpensesPage(1, searchInput, paidByFilter, nextStatus);
-                  }}
-                >
-                  <SelectTrigger className="h-9 text-xs sm:text-sm w-full sm:w-[160px]">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All statuses</SelectItem>
-                    <SelectItem value="unsettled">Unsettled</SelectItem>
-                    <SelectItem value="my_pending">My share pending</SelectItem>
-                    <SelectItem value="paid">Awaiting approval</SelectItem>
-                    <SelectItem value="approved">Settled</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                {hasActiveFilters && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setSearchInput('');
-                      setPaidByFilter('all');
-                      setStatusFilter('all');
-                      fetchExpensesPage(1, '', 'all', 'all');
-                    }}
-                    className="h-9 px-2.5 text-xs text-slate-500 hover:text-slate-900 shrink-0"
-                    title="Clear filters"
-                  >
-                    <X className="w-3.5 h-3.5 mr-1" />
-                    Reset
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                  <X className="w-3.5 h-3.5 mr-1" />
+                  Reset
+                </Button>
+              )}
+            </div>
+          </div>
 
           {loadingExpenses ? (
-            <div className="flex items-center justify-center py-12 text-slate-500 gap-2 text-sm">
-              <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+            <div className="flex items-center justify-center py-12 text-on-surface-variant gap-2 text-sm">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
               Loading expenses...
             </div>
           ) : expensesPage.expenses.length === 0 ? (
-            <Card className="border-2 border-dashed border-slate-200 bg-transparent shadow-none">
-              <CardContent className="p-6 sm:p-12 text-center">
-                <Receipt className="w-8 sm:w-10 h-8 sm:h-10 text-slate-300 mx-auto mb-2 sm:mb-3" />
-                <p className="text-slate-500 font-medium text-sm sm:text-base mb-1">
+            <Card className="border border-dashed border-outline-variant bg-surface-container-lowest shadow-none rounded">
+              <CardContent className="p-8 sm:p-12 text-center">
+                <Receipt className="w-9 h-9 text-on-surface-variant/50 mx-auto mb-3" />
+                <p className="text-on-surface font-medium text-sm sm:text-base mb-1">
                   {hasActiveFilters ? 'No matching expenses found' : 'No expenses yet'}
                 </p>
-                <p className="text-slate-400 text-xs sm:text-sm mb-4">
+                <p className="text-on-surface-variant text-xs sm:text-sm mb-4">
                   {hasActiveFilters
                     ? 'Try adjusting your search or filter options'
                     : 'Be the first to add an expense'}
@@ -701,13 +714,13 @@ export function GroupDetailClient({
                       setStatusFilter('all');
                       fetchExpensesPage(1, '', 'all', 'all');
                     }}
-                    className="text-sm"
+                    className="text-sm rounded-sm border-outline-variant"
                   >
                     Clear Filters
                   </Button>
                 ) : (
                   <Link href={`/groups/${group.id}/expenses/new`}>
-                    <Button className="bg-blue-600 hover:bg-blue-700 gap-2 text-sm">
+                    <Button className="bg-primary text-on-primary hover:opacity-90 gap-2 text-sm rounded-sm">
                       <Plus className="w-4 h-4" />
                       Add First Expense
                     </Button>
@@ -717,7 +730,7 @@ export function GroupDetailClient({
             </Card>
           ) : (
             <>
-              <div className="space-y-2 sm:space-y-3">
+              <div className="bg-surface-container-lowest border border-outline-variant rounded divide-y divide-outline-variant">
                 {expensesPage.expenses.map((expense) => {
                   const mySplit = expense.splits.find((s) => s.user_id === currentUserId);
                   const iAmPayer = expense.paid_by === currentUserId;
@@ -727,121 +740,121 @@ export function GroupDetailClient({
                   const payerQr = payerMember?.bank_qr ?? expense.payer.bank_qr;
 
                   return (
-                    <Card key={expense.id} className="surface-card rounded-xl hover:border-slate-300 hover:shadow-md transition-all">
-                      <CardContent className="p-3.5 sm:p-4">
-                        <Link href={`/expenses/${expense.id}`} className="block group">
-                          <div className="flex items-start justify-between gap-2 sm:gap-4">
-                            <div className="flex items-start gap-3 min-w-0 flex-1">
-                              <div className="w-9 h-9 bg-slate-100 border border-slate-200/70 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
-                                <Receipt className="w-4 h-4 text-slate-500" />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="font-semibold text-sm sm:text-base text-slate-900 group-hover:text-blue-700 transition-colors truncate">
-                                  {expense.title}
-                                </div>
-                                <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                  <Clock className="w-3 h-3 shrink-0 text-slate-400" />
-                                  <span>{format(new Date(expense.date), 'MMM d, yyyy')}</span>
-                                  <span>·</span>
-                                  <span>Paid by {iAmPayer ? 'you' : expense.payer.name.split(' ')[0]}</span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-col items-end shrink-0">
-                              <div className="font-bold text-sm sm:text-base text-slate-900 tabular-nums">
-                                {formatCurrency(expense.total_amount)}
-                              </div>
-                              <div className="flex gap-1 mt-1 flex-wrap justify-end">
-                                {pendingCount > 0 && (
-                                  <Badge variant="secondary" className="text-[11px] bg-rose-50 text-rose-700 border border-rose-200/70">
-                                    {pendingCount} pending
-                                  </Badge>
-                                )}
-                                {paidCount > 0 && (
-                                  <Badge variant="secondary" className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200/70">
-                                    {paidCount} awaiting
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
+                    <div
+                      key={expense.id}
+                      className="p-4 hover:bg-surface-container-low transition-colors duration-state-change ease-state-change flex flex-col gap-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <Link href={`/expenses/${expense.id}`} className="flex items-start gap-3.5 min-w-0 flex-1 group">
+                          <span className="w-9 h-9 rounded-sm bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5">
+                            <Receipt className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[15px] font-semibold text-on-surface group-hover:text-primary transition-colors truncate">
+                              {expense.title}
+                            </p>
+                            <p className="text-[13px] text-on-surface-variant mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span>Paid by {iAmPayer ? 'you' : expense.payer.name}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>Split {expense.splits.length} ways</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono text-xs">{format(new Date(expense.date), 'MMM d, yyyy')}</span>
+                            </p>
                           </div>
                         </Link>
 
-                        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs sm:text-sm">
-                          {mySplit && !iAmPayer ? (
-                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                              <span className="text-slate-500">Your share:</span>
-                              <span className="font-semibold tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span>
-                              <Badge
-                                variant="secondary"
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="font-mono text-[15px] font-semibold text-on-surface tabular-nums">
+                            {formatCurrency(expense.total_amount)}
+                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                            {mySplit && !iAmPayer ? (
+                              <span
                                 className={cn(
-                                  'text-[11px]',
+                                  'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium tabular-nums',
                                   mySplit.status === 'approved'
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                                    ? 'bg-secondary-container text-on-secondary-container'
                                     : mySplit.status === 'paid'
-                                      ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
-                                      : 'bg-rose-50 text-rose-700 border border-rose-200/70',
+                                      ? 'bg-warning-container text-on-warning-container'
+                                      : 'bg-error-container text-on-error-container',
                                 )}
                               >
-                                {mySplit.status === 'approved' ? 'Settled' :
-                                 mySplit.status === 'paid' ? 'Awaiting approval' : 'Pending'}
-                              </Badge>
-                            </div>
-                          ) : (
-                            <Link
-                              href={`/expenses/${expense.id}`}
-                              className="text-xs text-slate-400 hover:text-blue-600 font-medium transition-colors"
-                            >
-                              View details →
-                            </Link>
-                          )}
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              setQrDialogData({
-                                payerName: payerMember?.name ?? expense.payer.name,
-                                payerAvatarUrl: payerMember?.avatar_url ?? expense.payer.avatar_url,
-                                bankQr: payerQr,
-                                isCurrentUser: iAmPayer,
-                                expenseTitle: expense.title,
-                                amount:
-                                  mySplit && !iAmPayer && mySplit.status === 'pending'
-                                    ? Number(mySplit.amount_owed)
-                                    : undefined,
-                              })
-                            }
-                            className="h-7 px-2.5 text-xs gap-1.5 shrink-0 rounded-lg border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-                          >
-                            <QrCode className={cn('w-3.5 h-3.5', payerQr ? 'text-emerald-600' : 'text-slate-400')} />
-                            Show QR
-                          </Button>
+                                {mySplit.status === 'approved'
+                                  ? 'Settled'
+                                  : mySplit.status === 'paid'
+                                    ? 'Awaiting approval'
+                                    : `you owe ${formatCurrency(Number(mySplit.amount_owed))}`}
+                              </span>
+                            ) : (
+                              <>
+                                {pendingCount > 0 && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-error-container text-on-error-container">
+                                    {pendingCount} pending
+                                  </span>
+                                )}
+                                {paidCount > 0 && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning-container text-on-warning-container">
+                                    {paidCount} awaiting
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </div>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pl-12">
+                        <Link
+                          href={`/expenses/${expense.id}`}
+                          className="text-xs font-medium text-on-surface-variant hover:text-primary transition-colors"
+                        >
+                          View split details →
+                        </Link>
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setQrDialogData({
+                              payerName: payerMember?.name ?? expense.payer.name,
+                              payerAvatarUrl: payerMember?.avatar_url ?? expense.payer.avatar_url,
+                              bankQr: payerQr,
+                              isCurrentUser: iAmPayer,
+                              expenseTitle: expense.title,
+                              amount:
+                                mySplit && !iAmPayer && mySplit.status === 'pending'
+                                  ? Number(mySplit.amount_owed)
+                                  : undefined,
+                            })
+                          }
+                          className="h-7 px-2.5 text-xs gap-1.5 shrink-0 rounded-sm bg-surface-container-lowest border-outline-variant text-on-surface hover:bg-surface-container"
+                        >
+                          <QrCode className={cn('w-3.5 h-3.5', payerQr ? 'text-secondary' : 'text-on-surface-variant')} />
+                          Show QR
+                        </Button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
 
               {/* Pagination Footer */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 text-xs text-slate-500">
-                <div>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-on-surface-variant">
+                <div className="font-mono">
                   Showing{' '}
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-on-surface">
                     {(expensesPage.page - 1) * expensesPage.pageSize + 1}
                   </span>
                   –
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-on-surface">
                     {Math.min(
                       expensesPage.page * expensesPage.pageSize,
                       expensesPage.totalCount,
                     )}
                   </span>{' '}
                   of{' '}
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-on-surface">
                     {expensesPage.totalCount}
                   </span>{' '}
                   expense{expensesPage.totalCount !== 1 ? 's' : ''}
@@ -862,12 +875,12 @@ export function GroupDetailClient({
                           statusFilter,
                         )
                       }
-                      className="h-8 px-2.5 text-xs"
+                      className="h-8 px-2.5 text-xs rounded-sm bg-surface-container-lowest border-outline-variant"
                     >
                       <ChevronLeft className="w-3.5 h-3.5 mr-1" />
                       Prev
                     </Button>
-                    <span className="text-xs font-medium text-slate-700 px-1">
+                    <span className="font-mono text-xs font-medium text-on-surface px-1">
                       Page {expensesPage.page} of {expensesPage.totalPages}
                     </span>
                     <Button
@@ -883,7 +896,7 @@ export function GroupDetailClient({
                           statusFilter,
                         )
                       }
-                      className="h-8 px-2.5 text-xs"
+                      className="h-8 px-2.5 text-xs rounded-sm bg-surface-container-lowest border-outline-variant"
                     >
                       Next
                       <ChevronRight className="w-3.5 h-3.5 ml-1" />
@@ -896,62 +909,74 @@ export function GroupDetailClient({
         </TabsContent>
 
         {/* Members Tab */}
-        <TabsContent value="members" className="mt-3 sm:mt-4">
-          <Card className="surface-card rounded-xl">
-            <CardContent className="divide-y divide-slate-100 p-0">
+        <TabsContent value="members" className="mt-4">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded p-5">
+            <h3 className="text-base font-semibold text-on-surface mb-3">
+              Group Members ({group.members.length})
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {group.members.map((member) => (
-                <div key={member.id} className="flex items-center justify-between px-4 py-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar className="w-9 h-9 shrink-0">
+                <div
+                  key={member.id}
+                  className="p-3 rounded-sm bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar className="w-8 h-8 shrink-0">
                       <AvatarImage src={member.user.avatar_url ?? undefined} />
-                      <AvatarFallback className="bg-blue-100 text-blue-700 font-semibold text-sm">
+                      <AvatarFallback className="bg-inverse-surface text-inverse-on-surface text-xs font-medium">
                         {member.user.name[0].toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <div className="font-medium text-sm text-slate-900 flex items-center gap-2 flex-wrap">
-                        <span className="truncate">{member.user.name}</span>
+                      <div className="text-sm font-medium text-on-surface truncate">
+                        {member.user.name}
                         {member.user_id === currentUserId && (
-                          <span className="text-xs text-slate-400 shrink-0">(you)</span>
+                          <span className="text-xs text-on-surface-variant ml-1">(you)</span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400 truncate">{member.user.email}</div>
+                      <div className="text-xs text-on-surface-variant truncate">{member.user.email}</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {member.user.bank_qr && (
-                      <Badge variant="secondary" className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200/70 gap-1">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-medium">
                         <QrCode className="w-3 h-3" />
                         <span className="hidden sm:inline">QR</span>
-                      </Badge>
+                      </span>
                     )}
-                    {member.role === 'admin' && (
-                      <Badge variant="secondary" className="text-xs gap-1">
+                    {member.role === 'admin' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium">
                         <Crown className="w-3 h-3" />
-                        <span className="hidden sm:inline">Admin</span>
-                      </Badge>
+                        Admin
+                      </span>
+                    ) : (
+                      <span className="text-xs font-medium text-on-surface-variant">
+                        Member
+                      </span>
                     )}
                   </div>
                 </div>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
           {isAdmin && (
-            <div className="mt-3 sm:mt-4">
+            <div className="mt-4">
               <InviteMemberModal groupId={group.id} />
             </div>
           )}
         </TabsContent>
 
         {/* Leaderboard Tab */}
-        <TabsContent value="leaderboard" className="mt-3 sm:mt-4">
+        <TabsContent value="leaderboard" className="mt-4">
           <div className="space-y-3">
-            <Card className="surface-card rounded-xl">
-              <CardContent className="p-4 sm:p-5">
-                <p className="text-sm text-slate-600 mb-4">View the complete leaderboard with detailed analytics and comparisons for this month.</p>
+            <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
+              <CardContent className="p-5">
+                <p className="text-sm text-on-surface-variant mb-4">
+                  View the complete leaderboard with detailed analytics and spending comparisons for this month.
+                </p>
                 <Link href={`/groups/${group.id}/leaderboard`}>
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700 gap-2 rounded-xl">
+                  <Button className="w-full bg-primary text-on-primary hover:opacity-90 gap-2 rounded-sm">
                     <Trophy className="w-4 h-4" />
                     View Full Leaderboard
                     <ChevronRight className="w-4 h-4" />
@@ -959,61 +984,69 @@ export function GroupDetailClient({
                 </Link>
               </CardContent>
             </Card>
-            <p className="text-xs text-slate-400 text-center">See spending rankings, charts, and member comparisons</p>
           </div>
         </TabsContent>
 
         {/* All Balances Tab */}
-        <TabsContent value="balances" className="mt-3 sm:mt-4">
-          <Card className="surface-card rounded-xl">
-            <CardHeader className="pb-2 sm:pb-4">
-              <CardTitle className="text-sm sm:text-base">Balance Summary</CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y divide-slate-100 p-0">
+        <TabsContent value="balances" className="mt-4">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded p-5">
+            <h3 className="text-base font-semibold text-on-surface mb-3">
+              Net Group Balances
+            </h3>
+            <div className="divide-y divide-outline-variant">
               {balances.map((b) => (
-                <div key={b.userId} className="flex items-center justify-between px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="w-8 h-8">
+                <div key={b.userId} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar className="w-8 h-8 shrink-0">
                       <AvatarImage src={b.user.avatar_url ?? undefined} />
-                      <AvatarFallback className="text-xs bg-blue-100 text-blue-700">
+                      <AvatarFallback className="text-xs bg-inverse-surface text-inverse-on-surface font-medium">
                         {b.user.name[0]}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="font-medium text-sm text-slate-900">
+                    <span className="text-sm font-medium text-on-surface truncate">
                       {b.user.name}
-                      {b.userId === currentUserId && <span className="text-slate-400 ml-1 font-normal text-xs">(you)</span>}
+                      {b.userId === currentUserId && (
+                        <span className="text-on-surface-variant ml-1 font-normal text-xs">(you)</span>
+                      )}
                     </span>
                   </div>
-                  <div className="text-right">
-                    <div className={cn(
-                      'font-semibold tabular-nums text-sm',
-                      b.netBalance > 0 ? 'text-emerald-600' : b.netBalance < 0 ? 'text-rose-600' : 'text-slate-400'
-                    )}>
-                      {b.netBalance > 0 ? '+' : ''}{formatCurrency(b.netBalance)}
+                  <div className="text-right shrink-0">
+                    <div
+                      className={cn(
+                        'font-mono text-[15px] font-semibold tabular-nums',
+                        b.netBalance > 0
+                          ? 'text-secondary'
+                          : b.netBalance < 0
+                            ? 'text-error'
+                            : 'text-on-surface-variant'
+                      )}
+                    >
+                      {b.netBalance > 0 ? '+' : ''}
+                      {formatCurrency(b.netBalance)}
                     </div>
-                    <div className="text-xs text-slate-400">
+                    <div className="text-xs text-on-surface-variant">
                       {b.netBalance > 0 ? 'to receive' : b.netBalance < 0 ? 'to pay' : 'settled'}
                     </div>
                   </div>
                 </div>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </TabsContent>
       </Tabs>
 
       {/* Payer Bank QR Dialog */}
       <Dialog open={Boolean(qrDialogData)} onOpenChange={(open) => !open && setQrDialogData(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm bg-surface-container-lowest border-outline-variant rounded">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <QrCode className="w-4 h-4 text-blue-600" />
+            <DialogTitle className="flex items-center gap-2 text-base text-on-surface">
+              <QrCode className="w-4 h-4 text-primary" />
               {qrDialogData?.isCurrentUser
                 ? 'Your Bank QR Code'
                 : `${qrDialogData?.payerName}'s Bank QR`}
             </DialogTitle>
             {qrDialogData?.expenseTitle && (
-              <DialogDescription className="truncate">
+              <DialogDescription className="truncate text-on-surface-variant">
                 {qrDialogData.expenseTitle}
               </DialogDescription>
             )}
@@ -1021,7 +1054,7 @@ export function GroupDetailClient({
 
           {qrDialogData?.bankQr ? (
             <div className="flex flex-col items-center gap-3 py-2">
-              <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-sm">
+              <div className="p-3 bg-surface-container-lowest rounded border border-outline-variant">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrDialogData.bankQr}
@@ -1031,12 +1064,12 @@ export function GroupDetailClient({
               </div>
 
               {qrDialogData.amount !== undefined && (
-                <div className="text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-1.5">
+                <div className="text-sm font-mono font-semibold text-on-primary-container bg-primary-container border border-outline-variant rounded-sm px-3 py-1.5 tabular-nums">
                   Amount to pay: {formatCurrency(qrDialogData.amount)}
                 </div>
               )}
 
-              <p className="text-xs text-slate-500 text-center">
+              <p className="text-xs text-on-surface-variant text-center">
                 {qrDialogData.isCurrentUser
                   ? 'Group members can scan this QR code to pay you back.'
                   : `Scan using your banking or wallet app to pay ${qrDialogData.payerName}.`}
@@ -1049,7 +1082,7 @@ export function GroupDetailClient({
                 rel="noopener noreferrer"
                 className="w-full"
               >
-                <Button type="button" variant="outline" className="w-full text-xs">
+                <Button type="button" variant="outline" className="w-full text-xs rounded-sm border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low">
                   <Download className="w-3.5 h-3.5 mr-1.5" />
                   Save QR Image
                 </Button>
@@ -1057,14 +1090,14 @@ export function GroupDetailClient({
             </div>
           ) : (
             <div className="flex flex-col items-center text-center gap-3 py-6 px-2">
-              <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center">
                 <AlertCircle className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-on-surface">
                   No Bank QR uploaded yet
                 </p>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-xs text-on-surface-variant leading-relaxed">
                   {qrDialogData?.isCurrentUser
                     ? "You haven't uploaded a Bank QR code yet. Open \"Update Profile & QR\" from your account menu to add your QR so friends can scan and pay you directly."
                     : `${qrDialogData?.payerName} hasn't uploaded their Bank QR code yet. Ask them to add their QR from their profile settings so you can scan and pay directly.`}
@@ -1080,7 +1113,7 @@ export function GroupDetailClient({
         open={Boolean(breakdownTarget)}
         onOpenChange={(open) => !open && setBreakdownTarget(null)}
       >
-        <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
+        <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col bg-surface-container-lowest border-outline-variant rounded">
           {breakdownTarget && (() => {
             const targetUser = group.members.find(
               (m) => m.user_id === breakdownTarget.userId
@@ -1143,11 +1176,11 @@ export function GroupDetailClient({
             return (
               <>
                 <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2 text-base">
-                    <ListOrdered className="w-4 h-4 text-blue-600" />
+                  <DialogTitle className="flex items-center gap-2 text-base text-on-surface">
+                    <ListOrdered className="w-4 h-4 text-primary" />
                     Expense Breakdown with {targetName}
                   </DialogTitle>
-                  <DialogDescription>
+                  <DialogDescription className="text-on-surface-variant">
                     {breakdownTarget.direction === 'owe'
                       ? `Net amount you owe ${targetName.split(' ')[0]}: ${formatCurrency(breakdownTarget.netAmount)}`
                       : `Net amount ${targetName.split(' ')[0]} owes you: ${formatCurrency(breakdownTarget.netAmount)}`}
@@ -1156,7 +1189,7 @@ export function GroupDetailClient({
 
                 <div className="flex-1 overflow-y-auto space-y-2 pr-1 my-1">
                   {visibleItems.length === 0 ? (
-                    <div className="text-center py-8 text-xs sm:text-sm text-slate-500">
+                    <div className="text-center py-8 text-xs sm:text-sm text-on-surface-variant">
                       No unsettled expenses found with {targetName}.
                     </div>
                   ) : (
@@ -1167,15 +1200,15 @@ export function GroupDetailClient({
                           key={`${item.expense.id}-${item.kind}`}
                           href={`/expenses/${item.expense.id}`}
                           onClick={() => setBreakdownTarget(null)}
-                          className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-blue-300 hover:bg-blue-50/30 transition-colors"
+                          className="flex items-center justify-between gap-3 p-3 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low hover:border-outline transition-colors duration-state-change ease-state-change"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="font-medium text-xs sm:text-sm text-slate-900 truncate flex items-center gap-1.5">
+                            <div className="font-medium text-xs sm:text-sm text-on-surface truncate flex items-center gap-1.5">
                               <span className="truncate">{item.expense.title}</span>
-                              <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
+                              <ExternalLink className="w-3 h-3 text-on-surface-variant shrink-0" />
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                              <span>{format(new Date(item.expense.date), 'MMM d, yyyy')}</span>
+                            <div className="text-[11px] text-on-surface-variant mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono">{format(new Date(item.expense.date), 'MMM d, yyyy')}</span>
                               <span>·</span>
                               <span>
                                 {isOwe
@@ -1188,12 +1221,12 @@ export function GroupDetailClient({
                           <div className="text-right shrink-0 space-y-1">
                             <div
                               className={cn(
-                                'text-xs sm:text-sm font-bold',
+                                'font-mono text-xs sm:text-sm font-semibold tabular-nums',
                                 item.status === 'approved'
-                                  ? 'text-slate-400 line-through'
+                                  ? 'text-on-surface-variant line-through'
                                   : isOwe
-                                  ? 'text-red-600'
-                                  : 'text-green-600'
+                                    ? 'text-error'
+                                    : 'text-secondary'
                               )}
                             >
                               {isOwe ? '-' : '+'}
@@ -1214,7 +1247,7 @@ export function GroupDetailClient({
                     size="sm"
                     disabled={loadingSettledBreakdown}
                     onClick={() => handleToggleSettledBreakdown(breakdownTarget.userId)}
-                    className="text-xs text-slate-500 h-7"
+                    className="text-xs text-on-surface-variant hover:text-on-surface h-7"
                   >
                     {loadingSettledBreakdown ? (
                       <>
@@ -1230,35 +1263,36 @@ export function GroupDetailClient({
                 </div>
 
                 {/* Summary Footer */}
-                <div className="border-t border-slate-200 pt-3 mt-1 space-y-1.5 text-xs sm:text-sm">
+                <div className="border-t border-outline-variant pt-3 mt-1 space-y-1.5 text-xs sm:text-sm">
                   {totalOwedToYou > 0 && (
-                    <div className="flex items-center justify-between text-slate-600">
+                    <div className="flex items-center justify-between text-on-surface-variant">
                       <span>{targetName.split(' ')[0]} owes you (unsettled)</span>
-                      <span className="font-semibold text-green-600">
+                      <span className="font-mono font-semibold text-secondary tabular-nums">
                         +{formatCurrency(totalOwedToYou)}
                       </span>
                     </div>
                   )}
                   {totalYouOwe > 0 && (
-                    <div className="flex items-center justify-between text-slate-600">
+                    <div className="flex items-center justify-between text-on-surface-variant">
                       <span>You owe {targetName.split(' ')[0]} (unsettled)</span>
-                      <span className="font-semibold text-red-600">
+                      <span className="font-mono font-semibold text-error tabular-nums">
                         -{formatCurrency(totalYouOwe)}
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between font-bold text-slate-900 pt-1.5 border-t border-slate-100">
+                  <div className="flex items-center justify-between font-semibold text-on-surface pt-1.5 border-t border-outline-variant">
                     <span>
                       {breakdownTarget.direction === 'owe'
                         ? `Net you owe ${targetName.split(' ')[0]}`
                         : `Net owed to you by ${targetName.split(' ')[0]}`}
                     </span>
                     <span
-                      className={
+                      className={cn(
+                        'font-mono tabular-nums',
                         breakdownTarget.direction === 'owe'
-                          ? 'text-red-600'
-                          : 'text-green-600'
-                      }
+                          ? 'text-error'
+                          : 'text-secondary'
+                      )}
                     >
                       {formatCurrency(breakdownTarget.netAmount)}
                     </span>
@@ -1270,7 +1304,7 @@ export function GroupDetailClient({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="text-xs gap-1.5"
+                        className="text-xs gap-1.5 rounded-sm border-outline-variant bg-surface-container-lowest"
                         onClick={() => {
                           setBreakdownTarget(null);
                           setQrDialogData({

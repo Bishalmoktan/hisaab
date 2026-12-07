@@ -10,12 +10,11 @@ import type {
 } from "@/lib/types";
 import { formatCurrency } from "@/lib/services/balances";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { CreateGroupModal } from "@/components/groups/create-group-modal";
 import {
   TrendingUp,
   TrendingDown,
-  Minus,
+  Wallet,
   Users,
   ArrowRight,
   Receipt,
@@ -52,227 +51,248 @@ export function DashboardClient({
   return (
     <>
       <PushNotificationSetup />
-      <div className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 w-full">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+      <div className="max-w-5xl mx-auto px-5 py-6 lg:px-8 lg:py-8 space-y-6 w-full">
+        {/* Page Header */}
+        <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex flex-col gap-1 min-w-0">
+            <h1 className="font-headline text-[26px] font-semibold leading-[32px] tracking-[-0.4px] text-on-surface text-balance">
               {greeting()}, {user.name.split(" ")[0]}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Overview of your active groups, balances, and recent expenses
+            <p className="text-sm text-on-surface-variant">
+              Here&apos;s an overview of your shared expenses
             </p>
           </div>
           <div className="shrink-0">
             <CreateGroupModal />
           </div>
-        </div>
+        </header>
 
-        {/* Balance Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <Card className="surface-card rounded-xl">
-            <CardContent className="p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-medium text-slate-500">
-                  You Owe
-                </span>
-                <div className="w-8 h-8 bg-rose-50 border border-rose-100 rounded-lg flex items-center justify-center">
-                  <TrendingDown className="w-4 h-4 text-rose-600" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-bold text-rose-600 tabular-nums tracking-tight">
+        {/* 3-Column Balance Strip */}
+        <section aria-label="Balance summary" className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+          <article className="h-full bg-surface-container-lowest border border-outline-variant rounded p-5 flex flex-col justify-between gap-3">
+            <header className="flex items-center justify-between gap-2">
+              <h2 className="text-[13px] text-on-surface-variant">You Owe</h2>
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-error-container text-on-error-container">
+                <TrendingDown className="w-4 h-4" />
+              </span>
+            </header>
+            <div className="flex flex-col gap-1">
+              <p className="font-mono text-[28px] font-semibold leading-[34px] tracking-[-0.5px] text-error tabular-nums">
                 {formatCurrency(totalOwed)}
-              </div>
-              <div className="text-xs text-slate-400 mt-1">
-                pending repayments
-              </div>
-            </CardContent>
-          </Card>
+              </p>
+              <p className="text-[13px] text-on-surface-variant">
+                pending payments
+              </p>
+            </div>
+          </article>
 
-          <Card className="surface-card rounded-xl">
-            <CardContent className="p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-medium text-slate-500">
-                  You&apos;re Owed
-                </span>
-                <div className="w-8 h-8 bg-emerald-50 border border-emerald-100 rounded-lg flex items-center justify-center">
-                  <TrendingUp className="w-4 h-4 text-emerald-600" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-bold text-emerald-600 tabular-nums tracking-tight">
+          <article className="h-full bg-surface-container-lowest border border-outline-variant rounded p-5 flex flex-col justify-between gap-3">
+            <header className="flex items-center justify-between gap-2">
+              <h2 className="text-[13px] text-on-surface-variant">You&apos;re Owed</h2>
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-secondary-container text-on-secondary-container">
+                <TrendingUp className="w-4 h-4" />
+              </span>
+            </header>
+            <div className="flex flex-col gap-1">
+              <p className="font-mono text-[28px] font-semibold leading-[34px] tracking-[-0.5px] text-secondary tabular-nums">
                 {formatCurrency(totalToReceive)}
-              </div>
-              <div className="text-xs text-slate-400 mt-1">to collect</div>
-            </CardContent>
-          </Card>
+              </p>
+              <p className="text-[13px] text-on-surface-variant">to collect</p>
+            </div>
+          </article>
 
-          <Card
+          <article
             className={cn(
-              "rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] border",
+              "h-full border border-outline-variant rounded p-5 flex flex-col justify-between gap-3",
               netBalance > 0
-                ? "bg-emerald-50/50 border-emerald-200/80"
+                ? "bg-secondary-container"
                 : netBalance < 0
-                  ? "bg-rose-50/50 border-rose-200/80"
-                  : "bg-white border-slate-200/80",
+                  ? "bg-error-container"
+                  : "bg-surface-container-low",
             )}
           >
-            <CardContent className="p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-medium text-slate-600">
-                  Net Position
-                </span>
-                <div
-                  className={cn(
-                    "w-8 h-8 rounded-lg flex items-center justify-center border",
-                    netBalance > 0
-                      ? "bg-emerald-100/80 border-emerald-200 text-emerald-700"
-                      : netBalance < 0
-                        ? "bg-rose-100/80 border-rose-200 text-rose-700"
-                        : "bg-slate-100 border-slate-200 text-slate-500",
-                  )}
-                >
-                  {netBalance > 0 ? (
-                    <TrendingUp className="w-4 h-4" />
-                  ) : netBalance < 0 ? (
-                    <TrendingDown className="w-4 h-4" />
-                  ) : (
-                    <Minus className="w-4 h-4" />
-                  )}
-                </div>
-              </div>
-              <div
+            <header className="flex items-center justify-between gap-2">
+              <h2
                 className={cn(
-                  "text-xl sm:text-2xl font-bold tabular-nums tracking-tight",
+                  "text-[13px]",
                   netBalance > 0
-                    ? "text-emerald-700"
+                    ? "text-on-secondary-container"
                     : netBalance < 0
-                      ? "text-rose-700"
-                      : "text-slate-600",
+                      ? "text-on-error-container"
+                      : "text-on-surface-variant",
+                )}
+              >
+                Net Balance
+              </h2>
+              <span
+                className={cn(
+                  "inline-flex items-center justify-center w-8 h-8 rounded-sm bg-surface-container-lowest",
+                  netBalance > 0
+                    ? "text-secondary"
+                    : netBalance < 0
+                      ? "text-error"
+                      : "text-on-surface-variant",
+                )}
+              >
+                <Wallet className="w-4 h-4" />
+              </span>
+            </header>
+            <div className="flex flex-col gap-1">
+              <p
+                className={cn(
+                  "font-mono text-[28px] font-semibold leading-[34px] tracking-[-0.5px] tabular-nums",
+                  netBalance > 0
+                    ? "text-on-secondary-container"
+                    : netBalance < 0
+                      ? "text-on-error-container"
+                      : "text-on-surface",
                 )}
               >
                 {netBalance > 0 ? "+" : ""}
                 {formatCurrency(netBalance)}
-              </div>
-              <div className="text-xs text-slate-500 mt-1">
+              </p>
+              <p
+                className={cn(
+                  "text-[13px]",
+                  netBalance > 0
+                    ? "text-on-secondary-container"
+                    : netBalance < 0
+                      ? "text-on-error-container"
+                      : "text-on-surface-variant",
+                )}
+              >
                 {netBalance > 0
-                  ? "overall in your favor"
+                  ? "overall to receive"
                   : netBalance < 0
                     ? "overall to settle"
                     : "all settled up"}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </p>
+            </div>
+          </article>
+        </section>
 
-        {/* Analytics Quick Strip */}
+        {/* Compact Analytics Banner */}
         <Link href="/dashboard/expenses" className="block group">
-          <Card className="surface-card rounded-xl hover:border-blue-300 hover:shadow-md transition-all cursor-pointer">
-            <CardContent className="p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-center shrink-0">
-                    <BarChart3 className="w-5 h-5 text-blue-600" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm sm:text-base font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">
-                      Monthly Expense Analytics
-                    </p>
-                    <p className="text-xs text-slate-500 truncate">
-                      Explore daily spending charts, category splits, and monthly totals
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <div className="bg-primary-container border border-outline-variant rounded p-4 flex items-center justify-between gap-4 hover:border-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-sm bg-surface-container-lowest text-primary flex items-center justify-center shrink-0">
+                <BarChart3 className="w-5 h-5" />
               </div>
-            </CardContent>
-          </Card>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-on-primary-container">
+                  Monthly Expense Analytics
+                </h2>
+                <p className="text-[13px] text-on-primary-container/90 truncate">
+                  View trends, charts &amp; detailed breakdown of your spending
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-on-primary-container group-hover:translate-x-0.5 transition-transform duration-state-change ease-state-change shrink-0" />
+          </div>
         </Link>
 
-        {/* Groups & Recent Expenses Columns */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Groups */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+        {/* Two-Column Workspace: Groups (5 cols) + Recent Expenses (7 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Your Groups */}
+          <section aria-labelledby="groups-heading" className="lg:col-span-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h2
+                id="groups-heading"
+                className="font-headline text-[20px] font-semibold leading-[28px] tracking-[-0.2px] text-on-surface"
+              >
                 Your Groups
               </h2>
               <Link
                 href="/groups"
-                className="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
-                View all <ArrowRight className="w-3.5 h-3.5" />
+                <span>View all</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
             {groups.length === 0 ? (
-              <Card className="border-2 border-dashed border-slate-200 bg-white/60 shadow-none rounded-xl">
+              <Card className="border border-dashed border-outline-variant bg-surface-container-lowest shadow-none rounded">
                 <CardContent className="p-8 text-center">
-                  <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
-                    <Users className="w-5 h-5 text-slate-400" />
+                  <div className="w-11 h-11 rounded-sm bg-surface-container flex items-center justify-center mx-auto mb-3">
+                    <Users className="w-5 h-5 text-on-surface-variant" />
                   </div>
-                  <p className="text-slate-700 font-semibold text-sm mb-1">
+                  <p className="text-on-surface font-semibold text-sm mb-1">
                     No groups yet
                   </p>
-                  <p className="text-slate-500 text-xs mb-4 max-w-xs mx-auto">
-                    Create a group to start tracking shared expenses with friends or roommates.
+                  <p className="text-on-surface-variant text-xs mb-4 max-w-xs mx-auto">
+                    Create a group to start splitting expenses with friends or roommates.
                   </p>
                   <CreateGroupModal />
                 </CardContent>
               </Card>
             ) : (
-              <div className="space-y-2.5">
-                {groups.slice(0, 5).map((group) => (
-                  <Link key={group.id} href={`/groups/${group.id}`} className="block group">
-                    <Card className="surface-card rounded-xl hover:border-slate-300 hover:shadow-md transition-all cursor-pointer">
-                      <CardContent className="p-3.5 sm:p-4">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-center text-sm font-bold text-blue-700 shrink-0">
-                              {group.name[0].toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="font-semibold text-sm text-slate-900 group-hover:text-blue-700 transition-colors truncate">
-                                {group.name}
-                              </div>
-                              <div className="text-xs text-slate-500 mt-0.5 truncate">
-                                {group.description || "Shared expense group"}
-                              </div>
-                            </div>
-                          </div>
-                          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0" />
-                        </div>
-                      </CardContent>
-                    </Card>
+              <div className="flex flex-col gap-3">
+                {groups.slice(0, 5).map((group, idx) => (
+                  <Link
+                    key={group.id}
+                    href={`/groups/${group.id}`}
+                    className="bg-surface-container-lowest border border-outline-variant rounded p-4 flex items-center justify-between gap-3 hover:border-outline hover:-translate-y-0.5 transition-all duration-state-change ease-state-change"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={cn(
+                          "w-10 h-10 rounded-sm flex items-center justify-center shrink-0 font-headline text-base font-semibold",
+                          idx === 0
+                            ? "bg-primary-container text-on-primary-container"
+                            : "bg-surface-container text-on-surface",
+                        )}
+                      >
+                        {group.name[0].toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-base font-semibold text-on-surface truncate">
+                          {group.name}
+                        </h3>
+                        <p className="text-[13px] text-on-surface-variant truncate">
+                          {group.description || "Shared expense group"}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-on-surface-variant shrink-0" />
                   </Link>
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
           {/* Recent Expenses */}
-          <div className="space-y-3">
+          <section aria-labelledby="recent-heading" className="lg:col-span-7 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+              <h2
+                id="recent-heading"
+                className="font-headline text-[20px] font-semibold leading-[28px] tracking-[-0.2px] text-on-surface"
+              >
                 Recent Expenses
               </h2>
+              {recentExpenses.length > 0 && (
+                <span className="font-mono text-xs text-on-surface-variant tabular-nums">
+                  {Math.min(5, recentExpenses.length)} latest
+                </span>
+              )}
             </div>
 
             {recentExpenses.length === 0 ? (
-              <Card className="border-2 border-dashed border-slate-200 bg-white/60 shadow-none rounded-xl">
+              <Card className="border border-dashed border-outline-variant bg-surface-container-lowest shadow-none rounded">
                 <CardContent className="p-8 text-center">
-                  <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
-                    <Receipt className="w-5 h-5 text-slate-400" />
+                  <div className="w-11 h-11 rounded-sm bg-surface-container flex items-center justify-center mx-auto mb-3">
+                    <Receipt className="w-5 h-5 text-on-surface-variant" />
                   </div>
-                  <p className="text-slate-700 font-semibold text-sm">
+                  <p className="text-on-surface font-semibold text-sm">
                     No expenses yet
                   </p>
-                  <p className="text-slate-500 text-xs mt-1">
+                  <p className="text-on-surface-variant text-xs mt-1">
                     Open any group to log your first shared expense.
                   </p>
                 </CardContent>
               </Card>
             ) : (
-              <div className="space-y-2.5">
+              <div className="bg-surface-container-lowest border border-outline-variant rounded divide-y divide-outline-variant">
                 {recentExpenses.slice(0, 5).map((expense) => {
                   const mySplit = expense.splits.find(
                     (s) => s.user_id === user.id,
@@ -280,63 +300,62 @@ export function DashboardClient({
                   const iAmPayer = expense.paid_by === user.id;
 
                   return (
-                    <Link key={expense.id} href={`/expenses/${expense.id}`} className="block group">
-                      <Card className="surface-card rounded-xl hover:border-slate-300 hover:shadow-md transition-all cursor-pointer">
-                        <CardContent className="p-3.5 sm:p-4">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-9 h-9 bg-slate-100 border border-slate-200/70 rounded-xl flex items-center justify-center shrink-0">
-                                <Receipt className="w-4 h-4 text-slate-500" />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="font-semibold text-sm text-slate-900 group-hover:text-blue-700 transition-colors truncate">
-                                  {expense.title}
-                                </div>
-                                <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                  <Clock className="w-3 h-3 shrink-0 text-slate-400" />
-                                  <span>{format(new Date(expense.date), "MMM d")}</span>
-                                  <span>·</span>
-                                  <span>
-                                    {iAmPayer
-                                      ? "Paid by you"
-                                      : `Paid by ${expense.payer.name.split(" ")[0]}`}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0 space-y-1">
-                              <div className="font-bold text-slate-900 text-sm tabular-nums">
-                                {formatCurrency(expense.total_amount)}
-                              </div>
-                              {mySplit && !iAmPayer && (
-                                <Badge
-                                  variant="secondary"
-                                  className={cn(
-                                    "text-[11px] font-semibold whitespace-nowrap",
-                                    mySplit.status === "approved"
-                                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
-                                      : mySplit.status === "paid"
-                                        ? "bg-amber-50 text-amber-700 border border-amber-200/70"
-                                        : "bg-rose-50 text-rose-700 border border-rose-200/70",
-                                  )}
-                                >
-                                  {mySplit.status === "approved"
-                                    ? "Settled"
-                                    : mySplit.status === "paid"
-                                      ? "Awaiting approval"
-                                      : `Owe ${formatCurrency(Number(mySplit.amount_owed))}`}
-                                </Badge>
-                              )}
-                            </div>
+                    <Link
+                      key={expense.id}
+                      href={`/expenses/${expense.id}`}
+                      className="p-4 flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-9 h-9 rounded-sm bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+                          <Receipt className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[15px] font-semibold text-on-surface truncate">
+                            {expense.title}
+                          </p>
+                          <div className="flex items-center gap-2 text-on-surface-variant text-[13px] flex-wrap">
+                            <span className="inline-flex items-center gap-1 font-mono text-xs">
+                              <Clock className="w-3 h-3" />
+                              {format(new Date(expense.date), "MMM d")}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {iAmPayer
+                                ? "Paid by you"
+                                : `Paid by ${expense.payer.name.split(" ")[0]}`}
+                            </span>
                           </div>
-                        </CardContent>
-                      </Card>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="font-mono text-[15px] font-semibold text-on-surface tabular-nums">
+                          {formatCurrency(expense.total_amount)}
+                        </span>
+                        {mySplit && !iAmPayer && (
+                          <span
+                            className={cn(
+                              "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium tabular-nums whitespace-nowrap",
+                              mySplit.status === "approved"
+                                ? "bg-secondary-container text-on-secondary-container"
+                                : mySplit.status === "paid"
+                                  ? "bg-warning-container text-on-warning-container"
+                                  : "bg-error-container text-on-error-container",
+                            )}
+                          >
+                            {mySplit.status === "approved"
+                              ? "Settled"
+                              : mySplit.status === "paid"
+                                ? "Awaiting approval"
+                                : `you owe ${formatCurrency(Number(mySplit.amount_owed))}`}
+                          </span>
+                        )}
+                      </div>
                     </Link>
                   );
                 })}
               </div>
             )}
-          </div>
+          </section>
         </div>
       </div>
     </>

@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Wallet, Users, TrendingUp, ShieldCheck, QrCode } from "lucide-react";
+import { Banknote, Users, TrendingUp, ShieldCheck, QrCode } from "lucide-react";
 
 function LoginContent() {
   const searchParams = useSearchParams();
@@ -34,39 +34,39 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] relative flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-5xl grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        {/* Left: Product Value Proposition */}
+        {/* Left: Editorial Value Proposition */}
         <div className="lg:col-span-7 space-y-7 hidden lg:block">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-sm">
-              <Wallet className="w-5 h-5 text-white" />
-            </div>
+          <div className="inline-flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-primary text-on-primary">
+              <Banknote className="w-5 h-5" />
+            </span>
             <div>
-              <span className="text-xl font-bold text-slate-900 tracking-tight">
+              <span className="font-headline text-xl font-semibold text-on-surface tracking-[-0.2px]">
                 Hisaab
               </span>
-              <span className="block text-xs text-slate-500 font-medium">
-                Fair Group Expense Ledger
+              <span className="block text-xs text-on-surface-variant">
+                Shared Expense Ledger
               </span>
             </div>
           </div>
 
           <div className="space-y-3">
-            <h1 className="text-4xl font-bold text-slate-900 leading-[1.15] tracking-tight">
-              Split expenses <span className="text-blue-600">precisely</span>, settle without guesswork.
+            <h1 className="font-headline text-4xl font-bold text-on-surface leading-[1.15] tracking-[-0.75px]">
+              Split expenses <span className="text-primary">precisely</span>, settle without guesswork.
             </h1>
-            <p className="text-base text-slate-600 max-w-xl leading-relaxed">
+            <p className="text-base text-on-surface-variant max-w-xl leading-relaxed">
               Assign exact amounts per person, track real-time balances, verify repayments, and share your Bank QR so friends pay you back in seconds.
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3.5 pt-2">
+          <div className="grid sm:grid-cols-2 gap-3.5 pt-1">
             {[
               {
                 icon: Users,
                 title: "Group Ledgers",
-                desc: "Roommates, trips, dinners, and shared boards in one place.",
+                desc: "Housemates, trips, dining circles, and shared boards in one place.",
               },
               {
                 icon: TrendingUp,
@@ -76,7 +76,7 @@ function LoginContent() {
               {
                 icon: QrCode,
                 title: "Direct Bank QR",
-                desc: "Attach your payment QR once and show it on every expense.",
+                desc: "Attach your payment QR once and display it on every expense.",
               },
               {
                 icon: ShieldCheck,
@@ -86,16 +86,16 @@ function LoginContent() {
             ].map(({ icon: Icon, title, desc }) => (
               <div
                 key={title}
-                className="p-4 rounded-xl bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex gap-3 items-start"
+                className="p-4 rounded bg-surface-container-lowest border border-outline-variant flex gap-3 items-start"
               >
-                <div className="w-8 h-8 bg-blue-50 border border-blue-100 rounded-lg flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4 text-blue-600" />
+                <div className="w-8 h-8 bg-primary-container text-on-primary-container rounded-sm flex items-center justify-center shrink-0">
+                  <Icon className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-900 text-sm">
+                  <div className="font-semibold text-on-surface text-sm">
                     {title}
                   </div>
-                  <div className="text-slate-500 text-xs mt-0.5 leading-relaxed">
+                  <div className="text-on-surface-variant text-xs mt-0.5 leading-relaxed">
                     {desc}
                   </div>
                 </div>
@@ -106,26 +106,26 @@ function LoginContent() {
 
         {/* Right: Sign In Card */}
         <div className="lg:col-span-5 flex justify-center">
-          <Card className="w-full max-w-sm border border-slate-200/90 shadow-lg bg-white rounded-2xl">
+          <Card className="w-full max-w-sm border border-outline-variant bg-surface-container-lowest rounded shadow-none">
             <CardHeader className="pb-4 space-y-2">
               <div className="flex items-center gap-2.5 lg:hidden mb-2">
-                <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-sm">
-                  <Wallet className="w-4 h-4 text-white" />
-                </div>
-                <span className="text-lg font-bold text-slate-900 tracking-tight">
+                <span className="inline-flex items-center justify-center w-9 h-9 rounded-sm bg-primary text-on-primary">
+                  <Banknote className="w-4 h-4" />
+                </span>
+                <span className="font-headline text-lg font-semibold text-on-surface">
                   Hisaab
                 </span>
               </div>
-              <CardTitle className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              <CardTitle className="font-headline text-2xl font-semibold text-on-surface tracking-[-0.4px]">
                 Sign in to Hisaab
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm text-slate-500">
+              <CardDescription className="text-sm text-on-surface-variant">
                 Use your Google account to access your groups and expenses.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               {error && (
-                <Alert variant="destructive">
+                <Alert variant="destructive" className="bg-error-container border-outline-variant text-on-error-container">
                   <AlertDescription className="text-xs sm:text-sm">
                     Authentication failed. Please try again.
                   </AlertDescription>
@@ -134,7 +134,7 @@ function LoginContent() {
 
               <Button
                 onClick={handleGoogleLogin}
-                className="w-full h-11 bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 hover:border-slate-400 transition-all gap-2.5 font-semibold text-sm rounded-xl shadow-xs"
+                className="w-full h-11 bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low hover:border-outline transition-colors duration-state-change ease-state-change gap-2.5 font-medium text-sm rounded-sm"
                 variant="outline"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -158,7 +158,7 @@ function LoginContent() {
                 Continue with Google
               </Button>
 
-              <p className="text-center text-[11px] text-slate-400 leading-relaxed">
+              <p className="text-center text-xs text-on-surface-variant leading-relaxed">
                 By continuing, you agree to our terms of service and privacy policy.
               </p>
             </CardContent>

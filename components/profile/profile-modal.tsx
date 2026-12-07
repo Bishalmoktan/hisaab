@@ -162,16 +162,16 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Avatar & Email Header */}
-      <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+      <div className="flex items-center gap-3 p-3 rounded-sm bg-surface-container-low border border-outline-variant">
         <Avatar className="w-12 h-12 shrink-0">
           <AvatarImage src={user.avatar_url ?? undefined} />
-          <AvatarFallback className="bg-blue-100 text-blue-700 font-semibold">
+          <AvatarFallback className="bg-inverse-surface text-inverse-on-surface font-medium">
             {initials}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-slate-900 truncate">{user.name}</div>
-          <div className="text-xs text-slate-500 truncate">{user.email}</div>
+          <div className="text-sm font-semibold text-on-surface truncate">{user.name}</div>
+          <div className="text-xs text-on-surface-variant truncate">{user.email}</div>
         </div>
       </div>
 
@@ -190,8 +190,8 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
       {/* Bank QR Upload */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label className="flex items-center gap-1.5">
-            <QrCode className="w-4 h-4 text-blue-600" />
+          <Label className="flex items-center gap-1.5 text-on-surface">
+            <QrCode className="w-4 h-4 text-primary" />
             Bank / Payment QR Code
           </Label>
           {qrPreview && (
@@ -220,13 +220,13 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
         />
 
         {qrPreview ? (
-          <div className="flex flex-col items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70">
-            <div className="p-2 bg-white rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex flex-col items-center gap-3 p-4 rounded-sm border border-outline-variant bg-surface-container-low">
+            <div className="p-2 bg-surface-container-lowest rounded-sm border border-outline-variant">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={qrPreview}
                 alt="Your Bank QR"
-                className="w-44 h-44 object-contain rounded-lg"
+                className="w-44 h-44 object-contain rounded-sm"
               />
             </div>
             <Button
@@ -234,7 +234,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
               variant="outline"
               size="sm"
               onClick={() => fileInputRef.current?.click()}
-              className="text-xs"
+              className="text-xs rounded-sm border-outline-variant bg-surface-container-lowest"
             >
               <Upload className="w-3.5 h-3.5 mr-1.5" />
               Change QR Image
@@ -244,15 +244,15 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full py-8 px-4 rounded-xl border-2 border-dashed border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-colors flex flex-col items-center justify-center gap-2 text-center"
+            className="w-full py-8 px-4 rounded-sm border border-dashed border-outline hover:border-primary hover:bg-primary-container/30 transition-colors duration-state-change ease-state-change flex flex-col items-center justify-center gap-2 text-center bg-surface-container-low"
           >
-            <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center">
               <Upload className="w-5 h-5" />
             </div>
-            <div className="text-xs sm:text-sm font-medium text-slate-700">
+            <div className="text-xs sm:text-sm font-medium text-on-surface">
               Click to upload Bank QR image
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-on-surface-variant">
               PNG, JPG, or WebP up to 5 MB
             </div>
           </button>
@@ -265,7 +265,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
             Cancel
           </Button>
         )}
-        <Button type="submit" disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
+        <Button type="submit" disabled={saving} className="bg-primary text-on-primary hover:opacity-90 rounded-sm">
           {saving ? (
             <Loader2 className="w-4 h-4 mr-2 animate-spin" />
           ) : (
@@ -287,10 +287,10 @@ interface ProfileModalProps {
 export function ProfileModal({ user, open, onOpenChange }: ProfileModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto bg-surface-container-lowest border-outline-variant rounded">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserCog className="w-5 h-5 text-blue-600" />
+          <DialogTitle className="flex items-center gap-2 text-on-surface">
+            <UserCog className="w-5 h-5 text-primary" />
             Update Profile &amp; Bank QR
           </DialogTitle>
           <DialogDescription>

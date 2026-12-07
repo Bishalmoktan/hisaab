@@ -7,6 +7,7 @@ import type {
   GroupUnsettledExpense,
   PaginatedExpensesResult,
   SplitInput,
+  UserMonthlyExpense,
   UserNetBalance,
   User,
 } from "@/lib/types";
@@ -1096,4 +1097,119 @@ export async function getGroupMembersExpenseSummaryByDay(
     .sort((a, b) => a.totalExpense - b.totalExpense);
 
   return leaderboard;
+}
+
+/**
+ * Get all expenses involving the current user (either as payer or in splits)
+ * for a specific year and month (1-12), across all their groups.
+ */
+export async function getUserMonthlyExpenses(
+  year: number,
+  month: number,
+  knownUserId?: string,
+): Promise<UserMonthlyExpense[]> {
+  const supabase = await createClient();
+  let userId = knownUserId;
+  if (!userId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+    userId = user.id;
+  }
+
+  const { data: memberships } = await supabase
+    .from("group_members")
+    .select("group_id")
+    .eq("user_id", userId);
+
+  if (!memberships?.length) return [];
+  const groupIds = (memberships as { group_id: string }[]).map(
+    (m) => m.group_id,
+  );
+
+  const lastDay = new Date(year, month, 0).getDate();
+  const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
+  const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .select(
+      `
+      *,
+      group:groups(id, name),
+      payer:users!expenses_paid_by_fkey(id, name, email, avatar_url, bank_qr, created_at),
+      splits:expense_splits(
+        id,
+        expense_id,
+        user_id,
+        amount_owed,
+        status,
+        paid_at,
+        approved_at
+      )
+    `,
+    )
+    .in("group_id", groupIds)
+    .gte("date", startDate)
+    .lte("date", endDate)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error || !data) {
+    console.error("getUserMonthlyExpenses error:", error);
+    return [];
+  }
+
+  // Keep expenses where current user paid or is included in splits
+  return (data as unknown as UserMonthlyExpense[]).filter(
+    (exp) =>
+      exp.paid_by === userId ||
+      exp.splits.some((s) => s.user_id === userId),
+  );
+}
+
+/**
+ * Get distinct YYYY-MM strings where the user's groups have recorded expenses,
+ * sorted descending (newest month first).
+ */
+export async function getUserAvailableExpenseMonths(
+  knownUserId?: string,
+): Promise<string[]> {
+  const supabase = await createClient();
+  let userId = knownUserId;
+  if (!userId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+    userId = user.id;
+  }
+
+  const { data: memberships } = await supabase
+    .from("group_members")
+    .select("group_id")
+    .eq("user_id", userId);
+
+  if (!memberships?.length) return [];
+  const groupIds = (memberships as { group_id: string }[]).map(
+    (m) => m.group_id,
+  );
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("date")
+    .in("group_id", groupIds)
+    .order("date", { ascending: false });
+
+  if (error || !data) return [];
+
+  const yearMonths = new Set<string>();
+  for (const row of data as { date: string }[]) {
+    if (row.date && row.date.length >= 7) {
+      yearMonths.add(row.date.slice(0, 7));
+    }
+  }
+
+  return Array.from(yearMonths).sort((a, b) => b.localeCompare(a));
 }
