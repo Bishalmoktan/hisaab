@@ -115,8 +115,8 @@ export function MonthlyExpensesClient({
       {/* Header with filters */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Monthly Expenses</h2>
-          <p className="text-sm text-slate-600">Track your spending patterns</p>
+          <h2 className="font-headline text-2xl font-bold text-on-surface">Monthly Expenses</h2>
+          <p className="text-sm text-on-surface-variant">Track your spending patterns</p>
         </div>
         <div className="flex items-center gap-3">
           <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(Number(v))}>
@@ -145,61 +145,61 @@ export function MonthlyExpensesClient({
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">Total Expenses</span>
-              <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center">
-                <DollarSign className="w-4 h-4 text-blue-600" />
+              <span className="text-xs font-medium text-on-surface-variant">Total Expenses</span>
+              <div className="w-8 h-8 bg-primary-container rounded-sm flex items-center justify-center">
+                <DollarSign className="w-4 h-4 text-on-primary-container" />
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="font-mono text-2xl font-bold text-on-surface tabular-nums">
               {formatCurrency(stats.totalExpense)}
             </div>
-            <div className="text-xs text-slate-400 mt-1">{stats.transactionCount} transactions</div>
+            <div className="text-xs text-on-surface-variant mt-1">{stats.transactionCount} transactions</div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">Average Daily</span>
-              <div className="w-8 h-8 bg-green-50 rounded-lg flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 text-green-600" />
+              <span className="text-xs font-medium text-on-surface-variant">Average Daily</span>
+              <div className="w-8 h-8 bg-secondary-container rounded-sm flex items-center justify-center">
+                <TrendingUp className="w-4 h-4 text-on-secondary-container" />
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="font-mono text-2xl font-bold text-on-surface tabular-nums">
               {formatCurrency(stats.avgDaily)}
             </div>
-            <div className="text-xs text-slate-400 mt-1">per day</div>
+            <div className="text-xs text-on-surface-variant mt-1">per day</div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">Highest Day</span>
-              <div className="w-8 h-8 bg-orange-50 rounded-lg flex items-center justify-center">
-                <TrendingDown className="w-4 h-4 text-orange-600" />
+              <span className="text-xs font-medium text-on-surface-variant">Highest Day</span>
+              <div className="w-8 h-8 bg-warning-container rounded-sm flex items-center justify-center">
+                <TrendingDown className="w-4 h-4 text-on-warning-container" />
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="font-mono text-2xl font-bold text-on-surface tabular-nums">
               {formatCurrency(stats.maxDay)}
             </div>
-            <div className="text-xs text-slate-400 mt-1">peak spending day</div>
+            <div className="text-xs text-on-surface-variant mt-1">peak spending day</div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">Active Days</span>
-              <div className="w-8 h-8 bg-purple-50 rounded-lg flex items-center justify-center">
-                <Calendar className="w-4 h-4 text-purple-600" />
+              <span className="text-xs font-medium text-on-surface-variant">Active Days</span>
+              <div className="w-8 h-8 bg-tertiary-container rounded-sm flex items-center justify-center">
+                <Calendar className="w-4 h-4 text-on-tertiary-container" />
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900">{monthlyData.length}</div>
-            <div className="text-xs text-slate-400 mt-1">days with expenses</div>
+            <div className="font-mono text-2xl font-bold text-on-surface tabular-nums">{monthlyData.length}</div>
+            <div className="text-xs text-on-surface-variant mt-1">days with expenses</div>
           </CardContent>
         </Card>
       </div>
@@ -208,25 +208,26 @@ export function MonthlyExpensesClient({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Daily Bar Chart */}
         {viewType === "daily" && (
-          <Card className="border-0 shadow-sm">
+          <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
             <CardHeader className="pb-4">
-              <CardTitle className="text-lg">Daily Spending</CardTitle>
-              <CardDescription>Daily expense breakdown for the month</CardDescription>
+              <CardTitle className="text-lg text-on-surface">Daily Spending</CardTitle>
+              <CardDescription className="text-on-surface-variant">Daily expense breakdown for the month</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={monthlyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--color-outline-variant))" />
                   <XAxis
                     dataKey="date"
-                    tick={{ fontSize: 12, fill: "#94a3b8" }}
+                    tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }}
                     tickFormatter={(date) => format(parseISO(date), "MMM d")}
                   />
-                  <YAxis tick={{ fontSize: 12, fill: "#94a3b8" }} />
+                  <YAxis tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#ffffff",
-                      border: "1px solid #334155",
+                      backgroundColor: "rgb(var(--color-surface-container-lowest))",
+                      border: "1px solid rgb(var(--color-outline-variant))",
+                      color: "rgb(var(--color-on-surface))",
                       borderRadius: "0.5rem",
                     }}
                     formatter={(value) => [formatCurrency(Number(value)), "Amount"]}
@@ -234,8 +235,8 @@ export function MonthlyExpensesClient({
                   />
                   <Bar
                     dataKey="totalAmount"
-                    fill="#3b82f6"
-                    radius={[8, 8, 0, 0]}
+                    fill="rgb(var(--color-primary))"
+                    radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -245,10 +246,10 @@ export function MonthlyExpensesClient({
 
         {/* Category Pie Chart */}
         {viewType === "category" && (
-          <Card className="border-0 shadow-sm">
+          <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
             <CardHeader className="pb-4">
-              <CardTitle className="text-lg">Spending by Category</CardTitle>
-              <CardDescription>Top expense categories this month</CardDescription>
+              <CardTitle className="text-lg text-on-surface">Spending by Category</CardTitle>
+              <CardDescription className="text-on-surface-variant">Top expense categories this month</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
@@ -272,6 +273,12 @@ export function MonthlyExpensesClient({
                     ))}
                   </Pie>
                   <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgb(var(--color-surface-container-lowest))",
+                      border: "1px solid rgb(var(--color-outline-variant))",
+                      color: "rgb(var(--color-on-surface))",
+                      borderRadius: "0.5rem",
+                    }}
                     formatter={(value) => formatCurrency(Number(value))}
                   />
                 </PieChart>
@@ -281,10 +288,10 @@ export function MonthlyExpensesClient({
         )}
 
         {/* Line Chart - Cumulative */}
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg">Cumulative Spending</CardTitle>
-            <CardDescription>Running total throughout the month</CardDescription>
+            <CardTitle className="text-lg text-on-surface">Cumulative Spending</CardTitle>
+            <CardDescription className="text-on-surface-variant">Running total throughout the month</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -296,17 +303,18 @@ export function MonthlyExpensesClient({
                     .reduce((sum, d) => sum + d.totalAmount, 0),
                 }))}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--color-outline-variant))" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 12, fill: "#94a3b8" }}
+                  tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }}
                   tickFormatter={(date) => format(parseISO(date), "MMM d")}
                 />
-                <YAxis tick={{ fontSize: 12, fill: "#94a3b8" }} />
+                <YAxis tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#ffffff",
-                    border: "1px solid #334155",
+                    backgroundColor: "rgb(var(--color-surface-container-lowest))",
+                    border: "1px solid rgb(var(--color-outline-variant))",
+                    color: "rgb(var(--color-on-surface))",
                     borderRadius: "0.5rem",
                   }}
                   formatter={(value) => [formatCurrency(Number(value)), "Total"]}
@@ -316,9 +324,9 @@ export function MonthlyExpensesClient({
                 <Line
                   type="monotone"
                   dataKey="cumulative"
-                  stroke="#10b981"
+                  stroke="rgb(var(--color-secondary))"
                   strokeWidth={2}
-                  dot={{ fill: "#10b981", r: 4 }}
+                  dot={{ fill: "rgb(var(--color-secondary))", r: 4 }}
                   activeDot={{ r: 6 }}
                   name="Cumulative Total"
                 />
@@ -330,9 +338,9 @@ export function MonthlyExpensesClient({
 
       {/* Category List */}
       {categoryData.length > 0 && (
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardHeader>
-            <CardTitle className="text-lg">Expense Categories</CardTitle>
+            <CardTitle className="text-lg text-on-surface">Expense Categories</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
@@ -348,7 +356,7 @@ export function MonthlyExpensesClient({
                         className="w-3 h-3 rounded-full"
                         style={{ backgroundColor: COLORS[idx % COLORS.length] }}
                       />
-                      <span className="text-sm font-medium text-slate-700">
+                      <span className="text-sm font-medium text-on-surface">
                         {category.name}
                       </span>
                     </div>
@@ -356,7 +364,7 @@ export function MonthlyExpensesClient({
                       <Badge variant="secondary" className="text-xs">
                         {percentage}%
                       </Badge>
-                      <span className="text-sm font-semibold text-slate-900 min-w-[80px] text-right">
+                      <span className="font-mono text-sm font-semibold text-on-surface min-w-[80px] text-right tabular-nums">
                         {formatCurrency(category.value)}
                       </span>
                     </div>

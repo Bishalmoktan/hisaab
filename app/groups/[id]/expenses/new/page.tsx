@@ -21,13 +21,13 @@ export default async function NewExpensePage({ params }: { params: { id: string 
       <div className="mb-4 sm:mb-6">
         <Link
           href={`/groups/${group.id}`}
-          className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 hover:text-slate-700 transition-colors mb-3 sm:mb-4"
+          className="inline-flex items-center gap-2 text-xs sm:text-sm text-on-surface-variant hover:text-on-surface transition-colors mb-3 sm:mb-4"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to {group.name}
         </Link>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Add Expense</h1>
-        <p className="text-xs sm:text-base text-slate-500 mt-0.5">
+        <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">Add Expense</h1>
+        <p className="text-xs sm:text-base text-on-surface-variant mt-0.5">
           Manually assign each person&apos;s share of the bill
         </p>
       </div>

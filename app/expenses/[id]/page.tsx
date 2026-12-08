@@ -18,7 +18,7 @@ export default async function ExpenseDetailPage({ params }: { params: { id: stri
       <div className="mb-4 sm:mb-6">
         <Link
           href={`/groups/${expense.group_id}`}
-          className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 hover:text-slate-700 transition-colors mb-4"
+          className="inline-flex items-center gap-2 text-xs sm:text-sm text-on-surface-variant hover:text-on-surface transition-colors mb-4"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Group

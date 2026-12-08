@@ -143,7 +143,7 @@ function TopLoaderInner() {
         style={{
           width: `${progress}%`,
           opacity: progress === 100 ? 0 : 1,
-          boxShadow: '0 0 8px rgba(144, 63, 0, 0.55)',
+          boxShadow: '0 0 8px rgb(var(--color-primary) / 0.55)',
           transitionProperty: 'width, opacity',
         }}
       />

@@ -15,7 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { QrCode, Upload, Trash2, Loader2, Check, UserCog } from 'lucide-react';
+import { ThemePickerGrid } from '@/components/theme/theme-selector';
+import { QrCode, Upload, Trash2, Loader2, Check, UserCog, Palette } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface ProfileFormProps {
@@ -187,9 +188,21 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
         />
       </div>
 
+      {/* Appearance & Theme Preference */}
+      <div className="space-y-2 pt-1 border-t border-outline-variant">
+        <Label className="flex items-center gap-1.5 text-on-surface pt-3">
+          <Palette className="w-4 h-4 text-primary" />
+          Appearance Theme
+        </Label>
+        <p className="text-xs text-on-surface-variant">
+          Applies immediately and syncs to your account across devices.
+        </p>
+        <ThemePickerGrid />
+      </div>
+
       {/* Bank QR Upload */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
+      <div className="space-y-2 pt-1 border-t border-outline-variant">
+        <div className="flex items-center justify-between pt-3">
           <Label className="flex items-center gap-1.5 text-on-surface">
             <QrCode className="w-4 h-4 text-primary" />
             Bank / Payment QR Code
@@ -200,14 +213,14 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
               variant="ghost"
               size="sm"
               onClick={handleRemoveQr}
-              className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="h-7 px-2 text-xs text-error hover:text-error hover:bg-error-container/50"
             >
               <Trash2 className="w-3.5 h-3.5 mr-1" />
               Remove QR
             </Button>
           )}
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-on-surface-variant">
           Upload your bank or UPI/Fonepay QR code. When you pay for an expense, group members can scan this QR directly on the expense detail page.
         </p>
 
@@ -291,10 +304,10 @@ export function ProfileModal({ user, open, onOpenChange }: ProfileModalProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-on-surface">
             <UserCog className="w-5 h-5 text-primary" />
-            Update Profile &amp; Bank QR
+            Profile, Theme &amp; Bank QR
           </DialogTitle>
           <DialogDescription>
-            Keep your name and payment QR code up to date so friends can easily pay you back.
+            Customize your appearance theme, display name, and payment QR code.
           </DialogDescription>
         </DialogHeader>
         <ProfileForm

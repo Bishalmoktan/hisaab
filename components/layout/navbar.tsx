@@ -29,7 +29,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ProfileModal } from '@/components/profile/profile-modal';
-import { useState } from 'react';
+import { ThemeMenuButton } from '@/components/theme/theme-selector';
+import { useTheme } from '@/components/theme/theme-provider';
+import { useEffect, useState } from 'react';
 
 const navLinks = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -45,8 +47,13 @@ interface NavbarProps {
 export function Navbar({ user }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { syncFromUser } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  useEffect(() => {
+    syncFromUser(user.theme);
+  }, [user.theme, syncFromUser]);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -110,9 +117,10 @@ export function Navbar({ user }: NavbarProps) {
           </nav>
         </div>
 
-        {/* Bottom QR Status & User Profile Footer */}
+        {/* Bottom Theme, QR Status & User Profile Footer */}
         <div>
-          <div className="px-3 pb-3">
+          <div className="px-3 pb-3 space-y-2">
+            <ThemeMenuButton align="start" side="top" />
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
@@ -166,7 +174,7 @@ export function Navbar({ user }: NavbarProps) {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setProfileOpen(true)} className="cursor-pointer">
                   <UserCog className="w-4 h-4 mr-2" />
-                  Update Profile &amp; QR
+                  Profile &amp; Preferences
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleSignOut} className="text-error cursor-pointer">
                   <LogOut className="w-4 h-4 mr-2" />
@@ -191,6 +199,7 @@ export function Navbar({ user }: NavbarProps) {
           </Link>
 
           <div className="flex items-center gap-2">
+            <ThemeMenuButton compact align="end" side="bottom" />
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
@@ -252,6 +261,9 @@ export function Navbar({ user }: NavbarProps) {
               );
             })}
             <div className="border-t border-outline-variant my-1.5" />
+            <div className="px-1 py-1">
+              <ThemeMenuButton align="start" side="bottom" />
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -262,7 +274,7 @@ export function Navbar({ user }: NavbarProps) {
             >
               <span className="inline-flex items-center gap-3">
                 <UserCog className="w-4 h-4 shrink-0 text-on-surface-variant" />
-                <span>Update Profile &amp; QR</span>
+                <span>Profile &amp; Preferences</span>
               </span>
               <span
                 className={cn(

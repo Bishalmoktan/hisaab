@@ -49,20 +49,20 @@ export default function InvitePage({ params }: { params: { token: string } }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md shadow-xl border-0">
+    <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-4">
+      <Card className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded shadow-none">
         <CardHeader className="text-center pb-3 sm:pb-4">
-          <div className="w-12 sm:w-16 h-12 sm:h-16 bg-blue-100 rounded-lg sm:rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4">
+          <div className="w-12 sm:w-16 h-12 sm:h-16 bg-primary-container rounded-lg sm:rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4">
             {accepted ? (
-              <CheckCircle className="w-6 sm:w-8 h-6 sm:h-8 text-green-600" />
+              <CheckCircle className="w-6 sm:w-8 h-6 sm:h-8 text-secondary" />
             ) : (
-              <Users className="w-6 sm:w-8 h-6 sm:h-8 text-blue-600" />
+              <Users className="w-6 sm:w-8 h-6 sm:h-8 text-primary" />
             )}
           </div>
-          <CardTitle className="text-xl sm:text-2xl">
+          <CardTitle className="font-headline text-xl sm:text-2xl text-on-surface">
             {accepted ? "Welcome aboard!" : "You've been invited"}
           </CardTitle>
-          <CardDescription className="text-xs sm:text-sm">
+          <CardDescription className="text-xs sm:text-sm text-on-surface-variant">
             {accepted
               ? "Redirecting you to the group..."
               : "You have been invited to join an expense sharing group."}
@@ -71,14 +71,14 @@ export default function InvitePage({ params }: { params: { token: string } }) {
         <CardContent className="space-y-3 sm:space-y-4">
           {!accepted && (
             <>
-              <p className="text-xs sm:text-sm text-slate-500 text-center">
+              <p className="text-xs sm:text-sm text-on-surface-variant text-center">
                 Sign in with your account and click accept to join the group and
                 start splitting expenses with your team.
               </p>
               <Button
                 onClick={handleAccept}
                 disabled={loading}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-sm sm:text-base h-9 sm:h-10"
+                className="w-full bg-primary text-on-primary hover:opacity-90 rounded-sm text-sm sm:text-base h-9 sm:h-10"
               >
                 {loading ? (
                   <>
