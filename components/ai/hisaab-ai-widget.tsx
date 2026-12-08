@@ -614,9 +614,6 @@ export function HisaabAiWidget({ userName }: HisaabAiWidgetProps) {
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-on-surface flex items-center gap-1.5">
                   <span>Hisaab AI</span>
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-primary-container text-on-primary-container">
-                    LangGraph
-                  </span>
                 </div>
                 <div className="text-[11px] text-on-surface-variant truncate">
                   {currentGroupId
