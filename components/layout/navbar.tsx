@@ -31,6 +31,7 @@ import {
 import { ProfileModal } from '@/components/profile/profile-modal';
 import { ThemeMenuButton } from '@/components/theme/theme-selector';
 import { useTheme } from '@/components/theme/theme-provider';
+import { HisaabAiWidget } from '@/components/ai/hisaab-ai-widget';
 import { useEffect, useState } from 'react';
 
 const navLinks = [
@@ -300,6 +301,7 @@ export function Navbar({ user }: NavbarProps) {
       </header>
 
       <ProfileModal user={user} open={profileOpen} onOpenChange={setProfileOpen} />
+      <HisaabAiWidget userName={user.name} />
     </>
   );
 }
