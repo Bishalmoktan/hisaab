@@ -745,7 +745,7 @@ export function GroupDetailClient({
                       className="p-4 hover:bg-surface-container-low transition-colors duration-state-change ease-state-change flex flex-col gap-3"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <Link href={`/expenses/${expense.id}`} className="flex items-start gap-3.5 min-w-0 flex-1 group">
+                        <Link href={`/expenses/${expense.id}`} prefetch={false} className="flex items-start gap-3.5 min-w-0 flex-1 group">
                           <span className="w-9 h-9 rounded-sm bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5">
                             <Receipt className="w-4 h-4" />
                           </span>
@@ -806,6 +806,7 @@ export function GroupDetailClient({
                       <div className="flex items-center justify-between gap-2 pl-12">
                         <Link
                           href={`/expenses/${expense.id}`}
+                          prefetch={false}
                           className="text-xs font-medium text-on-surface-variant hover:text-primary transition-colors"
                         >
                           View split details →
@@ -1199,6 +1200,7 @@ export function GroupDetailClient({
                         <Link
                           key={`${item.expense.id}-${item.kind}`}
                           href={`/expenses/${item.expense.id}`}
+                          prefetch={false}
                           onClick={() => setBreakdownTarget(null)}
                           className="flex items-center justify-between gap-3 p-3 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low hover:border-outline transition-colors duration-state-change ease-state-change"
                         >

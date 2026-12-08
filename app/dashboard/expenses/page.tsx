@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
-  getMonthlyExpensesByDay,
   getMonthlyExpensesData,
   getUserExpenseMonths,
+  getUserGroupIds,
 } from "@/lib/services/expenses";
 import { MonthlyExpensesClient } from "@/components/expenses/monthly-expenses-client";
 
@@ -24,14 +24,33 @@ export default async function MonthlyExpensesPage() {
   const currentMonth = today.getMonth() + 1;
   const currentYear = today.getFullYear();
 
-  // Fetch data in parallel
-  const [monthlyData, rawData, availableMonths] = await Promise.all([
-    getMonthlyExpensesByDay(currentYear, currentMonth),
-    getMonthlyExpensesData(currentYear, currentMonth),
-    getUserExpenseMonths(currentYear),
+  // Fetch group IDs once, then fetch monthly data and available months in parallel
+  const groupIds = await getUserGroupIds(authUser.id);
+  const [rawData, availableMonths] = await Promise.all([
+    getMonthlyExpensesData(currentYear, currentMonth, authUser.id, groupIds),
+    getUserExpenseMonths(currentYear, authUser.id, groupIds),
   ]);
 
   const expenses = rawData?.expenses ?? [];
+  const dayMap = new Map<
+    string,
+    { date: string; totalAmount: number; count: number }
+  >();
+  for (const expense of expenses) {
+    const existing = dayMap.get(expense.date) ?? {
+      date: expense.date,
+      totalAmount: 0,
+      count: 0,
+    };
+    dayMap.set(expense.date, {
+      date: expense.date,
+      totalAmount: existing.totalAmount + Number(expense.total_amount),
+      count: existing.count + 1,
+    });
+  }
+  const monthlyData = Array.from(dayMap.values()).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">

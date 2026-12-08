@@ -785,6 +785,7 @@ export function UserExpensesClient({
                       <div className="flex items-start justify-between gap-3">
                         <Link
                           href={`/expenses/${exp.id}`}
+                          prefetch={false}
                           className="flex items-start gap-3.5 min-w-0 flex-1 group"
                         >
                           <span className="w-9 h-9 rounded-sm bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5">
@@ -851,6 +852,7 @@ export function UserExpensesClient({
 
                           <Link
                             href={`/groups/${exp.group_id}`}
+                            prefetch={false}
                             className="text-xs text-on-surface-variant hover:text-primary transition-colors"
                           >
                             Open group →

@@ -17,10 +17,7 @@ import { sendNotificationToUser } from "../actions/notify";
 const EXPENSE_LITE_SELECT = `
   *,
   payer:users!expenses_paid_by_fkey(id, name, email, avatar_url, created_at),
-  splits:expense_splits(
-    *,
-    user:users(id, name, email, avatar_url, created_at)
-  )
+  splits:expense_splits(*)
 `;
 
 export async function getGroupExpenses(
@@ -818,27 +815,69 @@ export async function approveDebtPaymentsFromUser(
   return { success: true, count: splits.length };
 }
 
-// Get monthly expenses for dashboard charts
-export async function getMonthlyExpensesData(year: number, month: number) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+function getMonthDateRange(year: number, month: number) {
+  const lastDay = new Date(year, month, 0).getDate();
+  const mm = String(month).padStart(2, "0");
+  return {
+    startDate: `${year}-${mm}-01`,
+    endDate: `${year}-${mm}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
 
-  // Get user's group IDs
+export async function getUserGroupIds(knownUserId?: string): Promise<string[]> {
+  const supabase = await createClient();
+  let userId = knownUserId;
+  if (!userId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+    userId = user.id;
+  }
+
   const { data: memberships } = await supabase
     .from("group_members")
     .select("group_id")
-    .eq("user_id", user.id);
+    .eq("user_id", userId);
 
-  if (!memberships?.length) return null;
-  const groupIds = (memberships as { group_id: string }[]).map(
-    (m) => m.group_id,
-  );
+  if (!memberships?.length) return [];
+  return (memberships as { group_id: string }[]).map((m) => m.group_id);
+}
 
-  const startDate = new Date(year, month - 1, 1).toISOString().split("T")[0];
-  const endDate = new Date(year, month, 0).toISOString().split("T")[0];
+// Get monthly expenses for dashboard charts
+export async function getMonthlyExpensesData(
+  year: number,
+  month: number,
+  knownUserId?: string,
+  knownGroupIds?: string[],
+) {
+  const supabase = await createClient();
+  let groupIds = knownGroupIds;
+
+  if (!groupIds) {
+    let userId = knownUserId;
+    if (!userId) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return null;
+      userId = user.id;
+    }
+
+    const { data: memberships } = await supabase
+      .from("group_members")
+      .select("group_id")
+      .eq("user_id", userId);
+
+    if (!memberships?.length) return null;
+    groupIds = (memberships as { group_id: string }[]).map(
+      (m) => m.group_id,
+    );
+  }
+
+  if (groupIds.length === 0) return null;
+
+  const { startDate, endDate } = getMonthDateRange(year, month);
 
   const { data: expenses, error } = await supabase
     .from("expenses")
@@ -902,23 +941,36 @@ export async function getMonthlyExpensesByDay(year: number, month: number) {
 }
 
 // Get all months with expenses for a year
-export async function getUserExpenseMonths(year?: number) {
+export async function getUserExpenseMonths(
+  year?: number,
+  knownUserId?: string,
+  knownGroupIds?: string[],
+) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return [];
+  let groupIds = knownGroupIds;
 
-  // Get user's group IDs
-  const { data: memberships } = await supabase
-    .from("group_members")
-    .select("group_id")
-    .eq("user_id", user.id);
+  if (!groupIds) {
+    let userId = knownUserId;
+    if (!userId) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [];
+      userId = user.id;
+    }
 
-  if (!memberships?.length) return [];
-  const groupIds = (memberships as { group_id: string }[]).map(
-    (m) => m.group_id,
-  );
+    const { data: memberships } = await supabase
+      .from("group_members")
+      .select("group_id")
+      .eq("user_id", userId);
+
+    if (!memberships?.length) return [];
+    groupIds = (memberships as { group_id: string }[]).map(
+      (m) => m.group_id,
+    );
+  }
+
+  if (groupIds.length === 0) return [];
 
   const targetYear = year ?? new Date().getFullYear();
   const startDate = `${targetYear}-01-01`;
@@ -935,8 +987,10 @@ export async function getUserExpenseMonths(year?: number) {
 
   const months = new Set<number>();
   expenses.forEach((expense) => {
-    const month = new Date(expense.date).getMonth() + 1;
-    months.add(month);
+    const monthNum = Number(expense.date.slice(5, 7));
+    if (monthNum >= 1 && monthNum <= 12) {
+      months.add(monthNum);
+    }
   });
 
   return Array.from(months).sort((a, b) => a - b);
@@ -950,8 +1004,7 @@ export async function getGroupMembersExpenseSummary(
 ) {
   const supabase = await createClient();
 
-  const startDate = new Date(year, month - 1, 1).toISOString().split("T")[0];
-  const endDate = new Date(year, month, 0).toISOString().split("T")[0];
+  const { startDate, endDate } = getMonthDateRange(year, month);
 
   // Get group members
   const { data: members } = await supabase
@@ -1107,6 +1160,7 @@ export async function getUserMonthlyExpenses(
   year: number,
   month: number,
   knownUserId?: string,
+  knownGroupIds?: string[],
 ): Promise<UserMonthlyExpense[]> {
   const supabase = await createClient();
   let userId = knownUserId;
@@ -1118,19 +1172,22 @@ export async function getUserMonthlyExpenses(
     userId = user.id;
   }
 
-  const { data: memberships } = await supabase
-    .from("group_members")
-    .select("group_id")
-    .eq("user_id", userId);
+  let groupIds = knownGroupIds;
+  if (!groupIds) {
+    const { data: memberships } = await supabase
+      .from("group_members")
+      .select("group_id")
+      .eq("user_id", userId);
 
-  if (!memberships?.length) return [];
-  const groupIds = (memberships as { group_id: string }[]).map(
-    (m) => m.group_id,
-  );
+    if (!memberships?.length) return [];
+    groupIds = (memberships as { group_id: string }[]).map(
+      (m) => m.group_id,
+    );
+  }
 
-  const lastDay = new Date(year, month, 0).getDate();
-  const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-  const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  if (groupIds.length === 0) return [];
+
+  const { startDate, endDate } = getMonthDateRange(year, month);
 
   const { data, error } = await supabase
     .from("expenses")
@@ -1175,26 +1232,33 @@ export async function getUserMonthlyExpenses(
  */
 export async function getUserAvailableExpenseMonths(
   knownUserId?: string,
+  knownGroupIds?: string[],
 ): Promise<string[]> {
   const supabase = await createClient();
-  let userId = knownUserId;
-  if (!userId) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return [];
-    userId = user.id;
+  let groupIds = knownGroupIds;
+
+  if (!groupIds) {
+    let userId = knownUserId;
+    if (!userId) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [];
+      userId = user.id;
+    }
+
+    const { data: memberships } = await supabase
+      .from("group_members")
+      .select("group_id")
+      .eq("user_id", userId);
+
+    if (!memberships?.length) return [];
+    groupIds = (memberships as { group_id: string }[]).map(
+      (m) => m.group_id,
+    );
   }
 
-  const { data: memberships } = await supabase
-    .from("group_members")
-    .select("group_id")
-    .eq("user_id", userId);
-
-  if (!memberships?.length) return [];
-  const groupIds = (memberships as { group_id: string }[]).map(
-    (m) => m.group_id,
-  );
+  if (groupIds.length === 0) return [];
 
   const { data, error } = await supabase
     .from("expenses")

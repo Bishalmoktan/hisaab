@@ -232,6 +232,7 @@ export function DashboardClient({
                   <Link
                     key={group.id}
                     href={`/groups/${group.id}`}
+                    prefetch={false}
                     className="bg-surface-container-lowest border border-outline-variant rounded p-4 flex items-center justify-between gap-3 hover:border-outline hover:-translate-y-0.5 transition-all duration-state-change ease-state-change"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -305,6 +306,7 @@ export function DashboardClient({
                     <Link
                       key={expense.id}
                       href={`/expenses/${expense.id}`}
+                      prefetch={false}
                       className="p-4 flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
