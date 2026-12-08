@@ -110,10 +110,10 @@ export function GroupLeaderboardClient({
   }, [leaderboard]);
 
   const getMedalColor = (rank: number) => {
-    if (rank === 1) return "text-yellow-500";
-    if (rank === 2) return "text-gray-400";
-    if (rank === 3) return "text-orange-600";
-    return "text-slate-400";
+    if (rank === 1) return "text-warning";
+    if (rank === 2) return "text-on-surface-variant";
+    if (rank === 3) return "text-primary";
+    return "text-on-surface-variant";
   };
 
   const getMedalIcon = (rank: number) => {
@@ -128,8 +128,8 @@ export function GroupLeaderboardClient({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Group Leaderboard</h2>
-          <p className="text-sm text-slate-600">
+          <h2 className="font-headline text-2xl font-bold text-on-surface">Group Leaderboard</h2>
+          <p className="text-sm text-on-surface-variant">
             {groupName} • {format(new Date(year, month - 1), "MMMM yyyy")}
           </p>
         </div>
@@ -147,73 +147,73 @@ export function GroupLeaderboardClient({
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-on-surface-variant">
                 Total Group Expense
               </span>
-              <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center">
-                <DollarSign className="w-4 h-4 text-blue-600" />
+              <div className="w-8 h-8 bg-primary-container rounded-sm flex items-center justify-center">
+                <DollarSign className="w-4 h-4 text-on-primary-container" />
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="font-mono text-2xl font-bold text-on-surface tabular-nums">
               {formatCurrency(stats.totalExpenses)}
             </div>
-            <div className="text-xs text-slate-400 mt-1">
+            <div className="text-xs text-on-surface-variant mt-1">
               {leaderboard.length} members
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">Average Spend</span>
-              <div className="w-8 h-8 bg-green-50 rounded-lg flex items-center justify-center">
-                <Target className="w-4 h-4 text-green-600" />
+              <span className="text-xs font-medium text-on-surface-variant">Average Spend</span>
+              <div className="w-8 h-8 bg-tertiary-container rounded-sm flex items-center justify-center">
+                <Target className="w-4 h-4 text-on-tertiary-container" />
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="font-mono text-2xl font-bold text-on-surface tabular-nums">
               {formatCurrency(stats.avgExpense)}
             </div>
-            <div className="text-xs text-slate-400 mt-1">per person</div>
+            <div className="text-xs text-on-surface-variant mt-1">per person</div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-on-surface-variant">
                 Most Spent
               </span>
-              <div className="w-8 h-8 bg-red-50 rounded-lg flex items-center justify-center">
-                <TrendingDown className="w-4 h-4 text-red-600" />
+              <div className="w-8 h-8 bg-error-container rounded-sm flex items-center justify-center">
+                <TrendingDown className="w-4 h-4 text-on-error-container" />
               </div>
             </div>
-            <div className="text-sm font-bold text-slate-900 truncate">
+            <div className="text-sm font-bold text-on-surface truncate">
               {stats.highestSpender.user.name}
             </div>
-            <div className="text-xs text-slate-400 mt-1">
+            <div className="font-mono text-xs text-on-surface-variant mt-1 tabular-nums">
               {formatCurrency(stats.highestSpender.totalExpense)}
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-on-surface-variant">
                 Least Spent 🎯
               </span>
-              <div className="w-8 h-8 bg-green-50 rounded-lg flex items-center justify-center">
-                <Zap className="w-4 h-4 text-green-600" />
+              <div className="w-8 h-8 bg-secondary-container rounded-sm flex items-center justify-center">
+                <Zap className="w-4 h-4 text-on-secondary-container" />
               </div>
             </div>
-            <div className="text-sm font-bold text-slate-900 truncate">
+            <div className="text-sm font-bold text-on-surface truncate">
               {stats.lowestSpender.user.name}
             </div>
-            <div className="text-xs text-slate-400 mt-1">
+            <div className="font-mono text-xs text-on-surface-variant mt-1 tabular-nums">
               {formatCurrency(stats.lowestSpender.totalExpense)}
             </div>
           </CardContent>
@@ -221,64 +221,66 @@ export function GroupLeaderboardClient({
       </div>
 
       {/* Bar Chart */}
-      <Card className="border-0 shadow-sm">
+      <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
         <CardHeader className="pb-4">
-          <CardTitle className="text-lg">Expense Comparison</CardTitle>
-          <CardDescription>How much each member spent this month</CardDescription>
+          <CardTitle className="text-lg text-on-surface">Expense Comparison</CardTitle>
+          <CardDescription className="text-on-surface-variant">How much each member spent this month</CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={400}>
             <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--color-outline-variant))" />
               <XAxis
                 dataKey="name"
-                tick={{ fontSize: 12, fill: "#94a3b8" }}
+                tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }}
               />
-              <YAxis tick={{ fontSize: 12, fill: "#94a3b8" }} />
+              <YAxis tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#ffffff",
-                  border: "1px solid #334155",
+                  backgroundColor: "rgb(var(--color-surface-container-lowest))",
+                  border: "1px solid rgb(var(--color-outline-variant))",
+                  color: "rgb(var(--color-on-surface))",
                   borderRadius: "0.5rem",
                 }}
                 formatter={(value) => formatCurrency(Number(value))}
               />
               <Legend />
-              <Bar dataKey="expense" fill="#ef4444" name="Amount Spent" />
-              <Bar dataKey="paid" fill="#10b981" name="Amount Paid" />
+              <Bar dataKey="expense" fill="rgb(var(--color-primary))" name="Amount Spent" />
+              <Bar dataKey="paid" fill="rgb(var(--color-secondary))" name="Amount Paid" />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>
       </Card>
 
       {/* Scatter Chart - Balance Analysis */}
-      <Card className="border-0 shadow-sm">
+      <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
         <CardHeader className="pb-4">
-          <CardTitle className="text-lg">Balance Analysis</CardTitle>
-          <CardDescription>
+          <CardTitle className="text-lg text-on-surface">Balance Analysis</CardTitle>
+          <CardDescription className="text-on-surface-variant">
             Relationship between spending and balance
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
             <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--color-outline-variant))" />
               <XAxis
                 dataKey="expense"
                 name="Amount Spent"
-                tick={{ fontSize: 12, fill: "#94a3b8" }}
+                tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }}
                 tickFormatter={(value) => formatCurrency(value)}
               />
               <YAxis
                 dataKey="balance"
                 name="Balance"
-                tick={{ fontSize: 12, fill: "#94a3b8" }}
+                tick={{ fontSize: 12, fill: "rgb(var(--color-on-surface-variant))" }}
                 tickFormatter={(value) => formatCurrency(value)}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#ffffff",
-                  border: "1px solid #334155",
+                  backgroundColor: "rgb(var(--color-surface-container-lowest))",
+                  border: "1px solid rgb(var(--color-outline-variant))",
+                  color: "rgb(var(--color-on-surface))",
                   borderRadius: "0.5rem",
                 }}
                 formatter={(value) => formatCurrency(Number(value))}
@@ -286,7 +288,7 @@ export function GroupLeaderboardClient({
               <Scatter
                 name="Members"
                 data={chartData}
-                fill="#8b5cf6"
+                fill="rgb(var(--color-tertiary))"
                 line
                 shape="circle"
               />
@@ -296,10 +298,10 @@ export function GroupLeaderboardClient({
       </Card>
 
       {/* Leaderboard Table */}
-      <Card className="border-0 shadow-sm">
+      <Card className="bg-surface-container-lowest border border-outline-variant rounded shadow-none">
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-yellow-500" />
+          <CardTitle className="text-lg text-on-surface flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-warning" />
             Leaderboard
           </CardTitle>
         </CardHeader>
@@ -314,13 +316,11 @@ export function GroupLeaderboardClient({
                 <div
                   key={user.userId}
                   className={cn(
-                    "flex items-center justify-between p-4 rounded-lg transition-colors",
-                    rank === 1 && "bg-gradient-to-r from-yellow-50 to-amber-50 border border-yellow-200",
-                    rank === 2 &&
-                    "bg-gradient-to-r from-gray-50 to-slate-50 border border-gray-200",
-                    rank === 3 &&
-                    "bg-gradient-to-r from-orange-50 to-amber-50 border border-orange-200",
-                    rank > 3 && "hover:bg-slate-50"
+                    "flex items-center justify-between p-4 rounded-sm border transition-colors",
+                    rank === 1 && "bg-warning-container/60 border-outline-variant",
+                    rank === 2 && "bg-surface-container-low border-outline-variant",
+                    rank === 3 && "bg-primary-container/50 border-outline-variant",
+                    rank > 3 && "border-transparent hover:bg-surface-container-low"
                   )}
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -340,10 +340,10 @@ export function GroupLeaderboardClient({
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-slate-900 truncate">
+                      <p className="text-sm font-semibold text-on-surface truncate">
                         {user.user.name}
                       </p>
-                      <p className="text-xs text-slate-500 truncate">
+                      <p className="text-xs text-on-surface-variant truncate">
                         {user.user.email}
                       </p>
                     </div>
@@ -351,7 +351,7 @@ export function GroupLeaderboardClient({
 
                   <div className="flex items-center gap-4 ml-2 flex-shrink-0">
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-slate-900">
+                      <p className="font-mono text-sm font-semibold text-on-surface tabular-nums">
                         {formatCurrency(user.totalExpense)}
                       </p>
                       <Badge
@@ -364,16 +364,16 @@ export function GroupLeaderboardClient({
                     </div>
                     {user.balance > 0 && (
                       <div className="text-right">
-                        <p className="text-xs text-slate-500">Balance</p>
-                        <p className="text-sm font-semibold text-green-600">
+                        <p className="text-xs text-on-surface-variant">Balance</p>
+                        <p className="font-mono text-sm font-semibold text-secondary tabular-nums">
                           +{formatCurrency(user.balance)}
                         </p>
                       </div>
                     )}
                     {user.balance < 0 && (
                       <div className="text-right">
-                        <p className="text-xs text-slate-500">Owes</p>
-                        <p className="text-sm font-semibold text-red-600">
+                        <p className="text-xs text-on-surface-variant">Owes</p>
+                        <p className="font-mono text-sm font-semibold text-error tabular-nums">
                           {formatCurrency(Math.abs(user.balance))}
                         </p>
                       </div>
@@ -387,17 +387,17 @@ export function GroupLeaderboardClient({
       </Card>
 
       {/* Insights */}
-      <Card className="border-0 shadow-sm bg-gradient-to-br from-blue-50 to-indigo-50">
+      <Card className="bg-tertiary-container/50 border border-outline-variant rounded shadow-none">
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Zap className="w-5 h-5 text-blue-600" />
+          <CardTitle className="text-lg text-on-surface flex items-center gap-2">
+            <Zap className="w-5 h-5 text-tertiary" />
             Insights
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="space-y-2 text-sm text-slate-700">
+          <ul className="space-y-2 text-sm text-on-surface">
             <li className="flex items-start gap-2">
-              <span className="text-blue-600 font-bold">•</span>
+              <span className="text-tertiary font-bold">•</span>
               <span>
                 {stats.lowestSpender.user.name} is the champion this month with
                 only {formatCurrency(stats.lowestSpender.totalExpense)} spent!
@@ -405,14 +405,14 @@ export function GroupLeaderboardClient({
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-blue-600 font-bold">•</span>
+              <span className="text-tertiary font-bold">•</span>
               <span>
                 Average spending per person is{" "}
                 {formatCurrency(stats.avgExpense)}.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-blue-600 font-bold">•</span>
+              <span className="text-tertiary font-bold">•</span>
               <span>
                 {
                   sortedData.filter((u) => u.totalExpense < stats.avgExpense)

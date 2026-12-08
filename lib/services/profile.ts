@@ -2,16 +2,24 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { isValidThemeId, type ThemeId } from "@/lib/themes";
 
 const MAX_QR_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 /**
- * Update the current user's profile (display name and/or bank_qr).
+ * Update the current user's profile (display name, bank_qr, and/or theme).
  */
 export async function updateUserProfile(input: {
   name?: string;
   bankQr?: string | null;
-}): Promise<{ success: boolean; message?: string; bankQr?: string | null }> {
+  theme?: ThemeId;
+}): Promise<{
+  success: boolean;
+  message?: string;
+  bankQr?: string | null;
+  theme?: ThemeId;
+  themePersistedToDb?: boolean;
+}> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -21,7 +29,7 @@ export async function updateUserProfile(input: {
     return { success: false, message: "Not authenticated" };
   }
 
-  const updates: { name?: string; bank_qr?: string | null } = {};
+  const updates: { name?: string; bank_qr?: string | null; theme?: ThemeId } = {};
   if (typeof input.name === "string") {
     const trimmed = input.name.trim();
     if (!trimmed) {
@@ -34,10 +42,45 @@ export async function updateUserProfile(input: {
     updates.bank_qr = input.bankQr;
   }
 
-  const { error } = await supabase
+  if (input.theme !== undefined) {
+    if (!isValidThemeId(input.theme)) {
+      return { success: false, message: "Invalid theme selection" };
+    }
+    updates.theme = input.theme;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return { success: true };
+  }
+
+  let themePersistedToDb = updates.theme !== undefined;
+  let { error } = await supabase
     .from("users")
     .update(updates)
     .eq("id", user.id);
+
+  // If the `theme` migration hasn't been applied yet, retry non-theme fields cleanly
+  if (
+    error &&
+    updates.theme !== undefined &&
+    error.message.toLowerCase().includes("theme")
+  ) {
+    themePersistedToDb = false;
+    const { theme: _omitted, ...fallbackUpdates } = updates;
+    if (Object.keys(fallbackUpdates).length > 0) {
+      const retry = await supabase
+        .from("users")
+        .update(fallbackUpdates)
+        .eq("id", user.id);
+      error = retry.error;
+    } else {
+      return {
+        success: true,
+        theme: updates.theme,
+        themePersistedToDb: false,
+      };
+    }
+  }
 
   if (error) {
     return { success: false, message: error.message };
@@ -49,7 +92,12 @@ export async function updateUserProfile(input: {
   revalidatePath("/gaming");
   revalidatePath("/profile");
 
-  return { success: true, bankQr: updates.bank_qr };
+  return {
+    success: true,
+    bankQr: updates.bank_qr,
+    theme: updates.theme,
+    themePersistedToDb,
+  };
 }
 
 /**

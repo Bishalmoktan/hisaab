@@ -3,7 +3,43 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  /* Default: Warm Ledger (Light) */
+  :root,
+  [data-theme="warm-ledger"] {
+    color-scheme: light;
+    --color-primary: 144 63 0;
+    --color-on-primary: 255 255 255;
+    --color-primary-container: 255 237 229;
+    --color-on-primary-container: 83 34 0;
+    --color-secondary: 69 104 24;
+    --color-on-secondary: 255 255 255;
+    --color-secondary-container: 234 245 219;
+    --color-on-secondary-container: 30 55 0;
+    --color-tertiary: 0 89 152;
+    --color-on-tertiary: 255 255 255;
+    --color-tertiary-container: 234 241 255;
+    --color-on-tertiary-container: 0 50 89;
+    --color-error: 186 26 26;
+    --color-on-error: 255 255 255;
+    --color-error-container: 255 237 234;
+    --color-on-error-container: 147 0 10;
+    --color-warning: 154 74 0;
+    --color-on-warning: 255 255 255;
+    --color-warning-container: 255 243 224;
+    --color-on-warning-container: 83 34 0;
+    --color-surface: 251 249 245;
+    --color-surface-container-lowest: 255 255 255;
+    --color-surface-container-low: 245 243 239;
+    --color-surface-container: 239 238 234;
+    --color-surface-container-high: 234 232 228;
+    --color-surface-container-highest: 228 226 222;
+    --color-on-surface: 27 28 26;
+    --color-on-surface-variant: 86 67 56;
+    --color-outline: 137 114 103;
+    --color-outline-variant: 228 226 222;
+    --color-inverse-surface: 48 49 46;
+    --color-inverse-on-surface: 242 240 237;
+
     --background: 40 43% 97%;
     --foreground: 90 3% 11%;
     --card: 0 0% 100%;
@@ -30,6 +66,254 @@
     --chart-4: 29 100% 30%;
     --chart-5: 0 75% 42%;
   }
+
+  /* Botanical Sage (Light) */
+  [data-theme="forest-sage"] {
+    color-scheme: light;
+    --color-primary: 27 107 70;
+    --color-on-primary: 255 255 255;
+    --color-primary-container: 222 244 232;
+    --color-on-primary-container: 13 59 38;
+    --color-secondary: 14 101 115;
+    --color-on-secondary: 255 255 255;
+    --color-secondary-container: 222 242 246;
+    --color-on-secondary-container: 8 53 61;
+    --color-tertiary: 122 88 0;
+    --color-on-tertiary: 255 255 255;
+    --color-tertiary-container: 252 242 217;
+    --color-on-tertiary-container: 66 46 0;
+    --color-error: 186 26 26;
+    --color-on-error: 255 255 255;
+    --color-error-container: 255 237 234;
+    --color-on-error-container: 147 0 10;
+    --color-warning: 156 87 0;
+    --color-on-warning: 255 255 255;
+    --color-warning-container: 255 243 222;
+    --color-on-warning-container: 84 44 0;
+    --color-surface: 246 249 245;
+    --color-surface-container-lowest: 255 255 255;
+    --color-surface-container-low: 239 244 238;
+    --color-surface-container: 233 239 232;
+    --color-surface-container-high: 226 234 225;
+    --color-surface-container-highest: 218 227 217;
+    --color-on-surface: 21 30 25;
+    --color-on-surface-variant: 67 84 74;
+    --color-outline: 110 130 118;
+    --color-outline-variant: 220 229 220;
+    --color-inverse-surface: 34 45 39;
+    --color-inverse-on-surface: 240 245 240;
+
+    --background: 105 29% 97%;
+    --foreground: 147 18% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 147 18% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 147 18% 10%;
+    --primary: 152 60% 26%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 188 78% 25%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 112 18% 92%;
+    --muted-foreground: 145 11% 30%;
+    --accent: 112 20% 94%;
+    --accent-foreground: 147 18% 10%;
+    --destructive: 0 75% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 120 15% 88%;
+    --input: 120 15% 88%;
+    --ring: 152 60% 26%;
+    --chart-1: 152 60% 26%;
+    --chart-2: 188 78% 25%;
+    --chart-3: 43 100% 24%;
+    --chart-4: 33 100% 31%;
+    --chart-5: 0 75% 42%;
+  }
+
+  /* Nordic Fjord (Light) */
+  [data-theme="nordic-fjord"] {
+    color-scheme: light;
+    --color-primary: 27 86 168;
+    --color-on-primary: 255 255 255;
+    --color-primary-container: 228 238 255;
+    --color-on-primary-container: 11 42 89;
+    --color-secondary: 30 107 71;
+    --color-on-secondary: 255 255 255;
+    --color-secondary-container: 223 245 234;
+    --color-on-secondary-container: 11 56 35;
+    --color-tertiary: 91 75 166;
+    --color-on-tertiary: 255 255 255;
+    --color-tertiary-container: 237 234 255;
+    --color-on-tertiary-container: 38 27 94;
+    --color-error: 186 26 26;
+    --color-on-error: 255 255 255;
+    --color-error-container: 255 237 234;
+    --color-on-error-container: 147 0 10;
+    --color-warning: 162 84 0;
+    --color-on-warning: 255 255 255;
+    --color-warning-container: 255 242 222;
+    --color-on-warning-container: 87 42 0;
+    --color-surface: 245 247 250;
+    --color-surface-container-lowest: 255 255 255;
+    --color-surface-container-low: 237 241 247;
+    --color-surface-container: 231 236 244;
+    --color-surface-container-high: 224 230 240;
+    --color-surface-container-highest: 217 224 235;
+    --color-on-surface: 20 26 36;
+    --color-on-surface-variant: 71 84 103;
+    --color-outline: 113 128 150;
+    --color-outline-variant: 220 227 238;
+    --color-inverse-surface: 31 40 55;
+    --color-inverse-on-surface: 241 245 249;
+
+    --background: 216 33% 97%;
+    --foreground: 218 29% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 218 29% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 218 29% 11%;
+    --primary: 215 72% 38%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 152 56% 27%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 216 25% 93%;
+    --muted-foreground: 216 18% 34%;
+    --accent: 216 28% 95%;
+    --accent-foreground: 218 29% 11%;
+    --destructive: 0 75% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 31% 90%;
+    --input: 217 31% 90%;
+    --ring: 215 72% 38%;
+    --chart-1: 215 72% 38%;
+    --chart-2: 152 56% 27%;
+    --chart-3: 251 38% 47%;
+    --chart-4: 31 100% 32%;
+    --chart-5: 0 75% 42%;
+  }
+
+  /* Midnight Ledger (Dark) */
+  [data-theme="midnight-slate"] {
+    color-scheme: dark;
+    --color-primary: 242 140 56;
+    --color-on-primary: 28 12 0;
+    --color-primary-container: 59 35 18;
+    --color-on-primary-container: 255 220 196;
+    --color-secondary: 108 212 122;
+    --color-on-secondary: 11 40 17;
+    --color-secondary-container: 23 51 29;
+    --color-on-secondary-container: 184 245 190;
+    --color-tertiary: 110 181 255;
+    --color-on-tertiary: 7 32 58;
+    --color-tertiary-container: 20 45 74;
+    --color-on-tertiary-container: 203 228 255;
+    --color-error: 255 123 115;
+    --color-on-error: 59 8 7;
+    --color-error-container: 61 21 23;
+    --color-on-error-container: 255 218 214;
+    --color-warning: 251 191 73;
+    --color-on-warning: 45 28 0;
+    --color-warning-container: 58 39 8;
+    --color-on-warning-container: 255 229 173;
+    --color-surface: 17 19 23;
+    --color-surface-container-lowest: 25 29 35;
+    --color-surface-container-low: 32 37 45;
+    --color-surface-container: 38 44 54;
+    --color-surface-container-high: 45 52 64;
+    --color-surface-container-highest: 53 61 75;
+    --color-on-surface: 236 238 242;
+    --color-on-surface-variant: 163 170 181;
+    --color-outline: 91 100 115;
+    --color-outline-variant: 43 50 61;
+    --color-inverse-surface: 236 238 242;
+    --color-inverse-on-surface: 20 23 28;
+
+    --background: 220 15% 8%;
+    --foreground: 220 20% 94%;
+    --card: 216 17% 12%;
+    --card-foreground: 220 20% 94%;
+    --popover: 216 17% 12%;
+    --popover-foreground: 220 20% 94%;
+    --primary: 27 88% 58%;
+    --primary-foreground: 26 100% 5%;
+    --secondary: 128 55% 63%;
+    --secondary-foreground: 131 57% 10%;
+    --muted: 218 16% 17%;
+    --muted-foreground: 217 11% 67%;
+    --accent: 216 17% 15%;
+    --accent-foreground: 220 20% 94%;
+    --destructive: 3 100% 73%;
+    --destructive-foreground: 1 79% 13%;
+    --border: 217 17% 20%;
+    --input: 217 17% 20%;
+    --ring: 27 88% 58%;
+    --chart-1: 27 88% 58%;
+    --chart-2: 128 55% 63%;
+    --chart-3: 211 100% 72%;
+    --chart-4: 40 96% 64%;
+    --chart-5: 3 100% 73%;
+  }
+
+  /* Nocturne Mint (Dark) */
+  [data-theme="obsidian-emerald"] {
+    color-scheme: dark;
+    --color-primary: 58 212 154;
+    --color-on-primary: 4 38 25;
+    --color-primary-container: 16 57 42;
+    --color-on-primary-container: 178 247 219;
+    --color-secondary: 234 179 72;
+    --color-on-secondary: 43 28 0;
+    --color-secondary-container: 56 42 14;
+    --color-on-secondary-container: 253 230 174;
+    --color-tertiary: 92 194 242;
+    --color-on-tertiary: 6 37 53;
+    --color-tertiary-container: 17 50 68;
+    --color-on-tertiary-container: 199 236 255;
+    --color-error: 255 123 115;
+    --color-on-error: 59 8 7;
+    --color-error-container: 61 21 23;
+    --color-on-error-container: 255 218 214;
+    --color-warning: 251 191 73;
+    --color-on-warning: 45 28 0;
+    --color-warning-container: 58 39 8;
+    --color-on-warning-container: 255 229 173;
+    --color-surface: 13 20 18;
+    --color-surface-container-lowest: 20 31 27;
+    --color-surface-container-low: 26 39 34;
+    --color-surface-container: 32 48 42;
+    --color-surface-container-high: 39 58 51;
+    --color-surface-container-highest: 47 69 61;
+    --color-on-surface: 234 243 239;
+    --color-on-surface-variant: 154 176 166;
+    --color-outline: 77 102 91;
+    --color-outline-variant: 36 54 47;
+    --color-inverse-surface: 234 243 239;
+    --color-inverse-on-surface: 13 20 18;
+
+    --background: 163 21% 6%;
+    --foreground: 153 31% 94%;
+    --card: 158 21% 10%;
+    --card-foreground: 153 31% 94%;
+    --popover: 158 21% 10%;
+    --popover-foreground: 153 31% 94%;
+    --primary: 158 64% 53%;
+    --primary-foreground: 157 81% 8%;
+    --secondary: 40 79% 60%;
+    --secondary-foreground: 39 100% 8%;
+    --muted: 157 20% 15%;
+    --muted-foreground: 153 13% 65%;
+    --accent: 157 20% 13%;
+    --accent-foreground: 153 31% 94%;
+    --destructive: 3 100% 73%;
+    --destructive-foreground: 1 79% 13%;
+    --border: 157 20% 18%;
+    --input: 157 20% 18%;
+    --ring: 158 64% 53%;
+    --chart-1: 158 64% 53%;
+    --chart-2: 40 79% 60%;
+    --chart-3: 199 85% 65%;
+    --chart-4: 40 96% 64%;
+    --chart-5: 3 100% 73%;
+  }
 }
 
 @layer base {
@@ -43,8 +327,8 @@
   }
 
   ::selection {
-    background-color: #FFEDE5;
-    color: #532200;
+    background-color: rgb(var(--color-primary-container));
+    color: rgb(var(--color-on-primary-container));
   }
 }
 
@@ -63,9 +347,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #E4E2DE;
+  background: rgb(var(--color-surface-container-highest));
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #897267;
+  background: rgb(var(--color-outline));
 }

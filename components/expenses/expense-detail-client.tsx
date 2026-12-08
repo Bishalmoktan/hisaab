@@ -346,19 +346,19 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                   <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
                     <Avatar className="w-8 sm:w-9 h-8 sm:h-9 shrink-0 mt-0.5">
                       <AvatarImage src={split.user.avatar_url ?? undefined} />
-                      <AvatarFallback className="text-xs sm:text-sm bg-slate-100 text-slate-600 font-semibold">
+                      <AvatarFallback className="text-xs sm:text-sm bg-surface-container text-on-surface font-semibold">
                         {split.user.name[0].toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <div className="font-medium text-xs sm:text-base text-slate-900 flex items-center gap-1 flex-wrap">
+                      <div className="font-medium text-xs sm:text-base text-on-surface flex items-center gap-1 flex-wrap">
                         <span className="truncate">{split.user.name}</span>
-                        {isMe && <span className="text-xs text-slate-400 font-normal">(you)</span>}
+                        {isMe && <span className="text-xs text-on-surface-variant font-normal">(you)</span>}
                         {split.user_id === expense.paid_by && (
                           <Badge variant="secondary" className="text-xs">Payer</Badge>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400">
+                      <div className="text-xs text-on-surface-variant">
                         {split.status === 'approved' && split.approved_at &&
                           `Approved ${format(new Date(split.approved_at), 'MMM d')}`}
                         {split.status === 'paid' && split.paid_at &&
@@ -386,7 +386,7 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 sm:h-8 px-2 sm:px-3 gap-1 text-green-700 border-green-200 hover:bg-green-50 text-xs"
+                          className="h-7 sm:h-8 px-2 sm:px-3 gap-1 text-secondary border-outline-variant bg-surface-container-lowest hover:bg-secondary-container/60 text-xs rounded-sm"
                           onClick={() => handleApprove(split.id)}
                           disabled={loadingAction === `approve-${split.id}`}
                           title="Approve"
@@ -403,7 +403,7 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 sm:h-8 px-2 sm:px-3 gap-1 text-red-700 border-red-200 hover:bg-red-50 text-xs"
+                          className="h-7 sm:h-8 px-2 sm:px-3 gap-1 text-error border-outline-variant bg-surface-container-lowest hover:bg-error-container/60 text-xs rounded-sm"
                           onClick={() => handleReject(split.id)}
                           disabled={loadingAction === `reject-${split.id}`}
                           title="Reject"

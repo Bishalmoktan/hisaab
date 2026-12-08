@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ThemeMenuButton } from "@/components/theme/theme-selector";
 import { Banknote, Users, TrendingUp, ShieldCheck, QrCode } from "lucide-react";
 
 function LoginContent() {
@@ -34,7 +35,10 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-4 sm:p-6">
+    <div className="relative min-h-screen bg-surface text-on-surface flex items-center justify-center p-4 sm:p-6">
+      <div className="fixed top-4 right-4 z-30">
+        <ThemeMenuButton compact persist={false} side="bottom" align="end" />
+      </div>
       <div className="w-full max-w-5xl grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         {/* Left: Editorial Value Proposition */}
         <div className="lg:col-span-7 space-y-7 hidden lg:block">

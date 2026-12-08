@@ -1,3 +1,5 @@
+import type { ThemeId } from './themes';
+
 export type Json = string | number | boolean | null | { [key: string]: Json } | Json[];
 
 export interface Database {
@@ -68,6 +70,7 @@ export type User = {
   email: string;
   avatar_url: string | null;
   bank_qr?: string | null;
+  theme?: ThemeId | null;
   created_at: string;
 };
 

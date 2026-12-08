@@ -4,6 +4,8 @@ import { Viewport } from "next/dist/lib/metadata/types/extra-types";
 import { DM_Sans, IBM_Plex_Mono, Outfit } from "next/font/google";
 import { Toaster } from "sonner";
 import { TopLoader } from "@/components/layout/top-loader";
+import { ThemeProvider } from "@/components/theme/theme-provider";
+import { THEME_STORAGE_KEY } from "@/lib/themes";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -46,6 +48,8 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const themeInitScript = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');var valid=['warm-ledger','forest-sage','nordic-fjord','midnight-slate','obsidian-emerald'];if(t&&valid.indexOf(t)!==-1){document.documentElement.setAttribute('data-theme',t);if(t==='midnight-slate'||t==='obsidian-emerald'){document.documentElement.classList.add('dark');}}}catch(e){}})();`;
+
   return (
     <html
       lang="en"
@@ -53,6 +57,7 @@ export default function RootLayout({
       className={`${outfit.variable} ${dmSans.variable} ${ibmPlexMono.variable}`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {/* iOS PWA meta tags */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -70,9 +75,11 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body bg-surface text-on-surface antialiased">
-        <TopLoader />
-        {children}
-        <Toaster richColors position="top-right" />
+        <ThemeProvider>
+          <TopLoader />
+          {children}
+          <Toaster richColors position="top-right" />
+        </ThemeProvider>
       </body>
     </html>
   );
