@@ -55,6 +55,7 @@ export default async function GroupsPage() {
               <Link
                 key={group.id}
                 href={`/groups/${group.id}`}
+                prefetch={false}
                 className="block h-full bg-surface-container-lowest border border-outline-variant rounded p-5 hover:border-outline hover:-translate-y-0.5 transition-all duration-state-change ease-state-change"
               >
                 <div className="flex flex-col h-full">

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import {
   getUserAvailableExpenseMonths,
+  getUserGroupIds,
   getUserMonthlyExpenses,
 } from '@/lib/services/expenses';
 import { UserExpensesClient } from '@/components/expenses/user-expenses-client';
@@ -22,9 +23,11 @@ export default async function YourExpensesPage() {
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth() + 1;
 
+  const groupIds = await getUserGroupIds(user.id);
+
   const [initialExpenses, availableYearMonths] = await Promise.all([
-    getUserMonthlyExpenses(currentYear, currentMonth, user.id),
-    getUserAvailableExpenseMonths(user.id),
+    getUserMonthlyExpenses(currentYear, currentMonth, user.id, groupIds),
+    getUserAvailableExpenseMonths(user.id, groupIds),
   ]);
 
   return (
