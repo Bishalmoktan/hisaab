@@ -412,6 +412,20 @@ function ApprovePaymentCard({
   );
 }
 
+function sanitizeErrorText(raw?: string): string {
+  if (!raw) return 'Unable to get a response right now. Please try again in a moment.';
+  const looksLikeInternalDump =
+    raw.includes('{"error"') ||
+    raw.includes('rate_limit_exceeded') ||
+    raw.includes('console.groq.com') ||
+    raw.includes('org_') ||
+    raw.length > 220;
+  if (looksLikeInternalDump) {
+    return 'Hisaab AI is temporarily busy right now. Please try again in a few seconds.';
+  }
+  return raw;
+}
+
 export function HisaabAiWidget({ userName }: HisaabAiWidgetProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -495,20 +509,21 @@ export function HisaabAiWidget({ userName }: HisaabAiWidgetProps) {
 
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 429) {
-          toast.warning(data.error || 'Please slow down before sending more messages.');
+        const cleanMsg = sanitizeErrorText(data?.error);
+        if (res.status === 429 || res.status === 503) {
+          toast.warning(cleanMsg);
           setMessages((prev) => [
             ...prev.map((m) => (m.id === userMsg.id ? { ...m, blocked: true } : m)),
             {
               id: `rl-${Date.now()}`,
               role: 'assistant',
-              content: data.error || 'Rate limit reached. Please wait a moment and try again.',
+              content: cleanMsg,
               blocked: true,
             },
           ]);
           return;
         }
-        throw new Error(data.error || 'Failed to get AI response');
+        throw new Error(cleanMsg);
       }
 
       const isBlocked = Boolean(data.guardBlocked);
@@ -524,14 +539,14 @@ export function HisaabAiWidget({ userName }: HisaabAiWidgetProps) {
         assistantMsg,
       ]);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong';
+      const msg = sanitizeErrorText(err instanceof Error ? err.message : undefined);
       toast.error(msg);
       setMessages((prev) => [
         ...prev.map((m) => (m.id === userMsg.id ? { ...m, blocked: true } : m)),
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          content: `Sorry, I ran into an error: ${msg}`,
+          content: msg,
           blocked: true,
         },
       ]);

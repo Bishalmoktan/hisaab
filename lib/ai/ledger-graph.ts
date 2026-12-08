@@ -1296,20 +1296,27 @@ export async function runLedgerChatGraph(params: {
   const primaryModelName = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
   const fallbackModelName = process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-120b';
 
-  const baseModel = new ChatGroq({
-    apiKey,
-    model: primaryModelName,
-    temperature: 0.1,
-    maxTokens: 1024,
-  });
-  const model = baseModel.bindTools(tools);
+  const makeChatModel = (modelName: string) =>
+    new ChatGroq({
+      apiKey,
+      model: modelName,
+      temperature: 0.1,
+      maxTokens: 900,
+    });
 
-  const fallbackModel = new ChatGroq({
-    apiKey,
-    model: fallbackModelName,
-    temperature: 0.1,
-    maxTokens: 1024,
-  }).bindTools(tools);
+  const modelChainNames = Array.from(
+    new Set([
+      primaryModelName,
+      fallbackModelName,
+      'llama-3.3-70b-versatile',
+      'llama-3.1-8b-instant',
+    ]),
+  );
+  const boundModels = modelChainNames.map((name) => ({
+    name,
+    bound: makeChatModel(name).bindTools(tools),
+    plain: makeChatModel(name),
+  }));
 
   const today = context.currentDate || new Date().toISOString().slice(0, 10);
   const systemPrompt = new SystemMessage(
@@ -1430,42 +1437,69 @@ export async function runLedgerChatGraph(params: {
 
   const toolNode = new ToolNode(tools);
 
-  const isToolUseFailedError = (err: unknown): boolean => {
-    if (!err || typeof err !== 'object') return false;
-    const rec = err as { message?: string; error?: { error?: { code?: string }; code?: string } };
+  const isRecoverableGroqError = (err: unknown): 'tool_use_failed' | 'rate_limit' | null => {
+    if (!err || typeof err !== 'object') return null;
+    const rec = err as {
+      status?: number;
+      message?: string;
+      error?: { error?: { code?: string }; code?: string };
+    };
     const code = rec.error?.error?.code ?? rec.error?.code ?? '';
-    return code === 'tool_use_failed' || (rec.message?.includes('tool_use_failed') ?? false);
+    const msg = rec.message ?? '';
+    if (code === 'tool_use_failed' || msg.includes('tool_use_failed')) {
+      return 'tool_use_failed';
+    }
+    if (
+      rec.status === 429 ||
+      code === 'rate_limit_exceeded' ||
+      msg.includes('rate_limit_exceeded') ||
+      msg.includes('429')
+    ) {
+      return 'rate_limit';
+    }
+    return null;
   };
 
   const callModel = async (state: typeof LedgerGraphAnnotation.State) => {
-    try {
-      const response = await model.invoke([systemPrompt, ...state.messages]);
-      return { messages: [response] };
-    } catch (err) {
-      if (!isToolUseFailedError(err)) throw err;
+    let sawToolUseFailed = false;
+    let lastErr: unknown;
 
-      console.warn('[AI_AGENT] Primary model failed tool schema; retrying cleanly:', err);
-
-      if (primaryModelName !== fallbackModelName) {
-        try {
-          const fallbackResp = await fallbackModel.invoke([
-            systemPrompt,
-            ...state.messages,
-          ]);
-          return { messages: [fallbackResp] };
-        } catch (fallbackErr) {
-          if (!isToolUseFailedError(fallbackErr)) throw fallbackErr;
-          console.warn('[AI_AGENT] Fallback model also hit tool_use_failed; falling back to plain prompt.');
-        }
+    for (const candidate of boundModels) {
+      try {
+        const response = await candidate.bound.invoke([systemPrompt, ...state.messages]);
+        return { messages: [response] };
+      } catch (err) {
+        const reason = isRecoverableGroqError(err);
+        if (!reason) throw err;
+        lastErr = err;
+        if (reason === 'tool_use_failed') sawToolUseFailed = true;
+        console.warn(
+          `[AI_AGENT] Model "${candidate.name}" hit ${reason}; failing over to next model.`,
+        );
       }
+    }
 
-      // Final tool-free fallback so the user never receives an unhandled 400 crash
+    // If models failed only on tool schema formatting, ask user cleanly without tools
+    if (sawToolUseFailed) {
       const retryNote = new SystemMessage(
         'Do not call any tool right now. If details like expense title, total amount > 0, group name, or payee name are missing, ask the user briefly to provide them.',
       );
-      const plainResp = await baseModel.invoke([systemPrompt, retryNote, ...state.messages]);
-      return { messages: [plainResp] };
+      for (const candidate of [...boundModels].reverse()) {
+        try {
+          const plainResp = await candidate.plain.invoke([
+            systemPrompt,
+            retryNote,
+            ...state.messages,
+          ]);
+          return { messages: [plainResp] };
+        } catch (err) {
+          if (!isRecoverableGroqError(err)) throw err;
+          lastErr = err;
+        }
+      }
     }
+
+    throw lastErr;
   };
 
   const graph = new StateGraph(LedgerGraphAnnotation)
@@ -1485,7 +1519,7 @@ export async function runLedgerChatGraph(params: {
     .compile();
 
   const recentMessages: BaseMessage[] = messages
-    .slice(-12)
+    .slice(-6)
     .map((m) =>
       m.role === 'user'
         ? new HumanMessage(m.content)

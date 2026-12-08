@@ -175,8 +175,37 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error('AI chat error:', error);
-    const message =
-      error instanceof Error ? error.message : 'Something went wrong while contacting Hisaab AI.';
-    return NextResponse.json({ error: message }, { status: 500 });
+
+    const errObj = error as {
+      status?: number;
+      message?: string;
+      error?: { error?: { code?: string }; code?: string };
+    } | null;
+    const code = errObj?.error?.error?.code ?? errObj?.error?.code ?? '';
+    const rawMsg = errObj?.message ?? '';
+
+    const isUpstreamRateLimit =
+      errObj?.status === 429 ||
+      code === 'rate_limit_exceeded' ||
+      rawMsg.includes('rate_limit_exceeded') ||
+      rawMsg.includes('429');
+
+    if (isUpstreamRateLimit) {
+      return NextResponse.json(
+        {
+          error: 'Hisaab AI is temporarily busy right now. Please try again in a few seconds.',
+          code: 'AI_BUSY',
+        },
+        { status: 503 },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        error: 'Unable to process that request right now. Please try again in a moment.',
+        code: 'AI_ERROR',
+      },
+      { status: 500 },
+    );
   }
 }
