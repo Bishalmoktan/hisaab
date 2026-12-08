@@ -472,14 +472,19 @@ export function HisaabAiWidget({ userName }: HisaabAiWidgetProps) {
       const now = new Date();
       const currentDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
+      // Exclude previously blocked off-topic/injection turns so they do not pollute future context
+      const cleanHistory = nextMessages
+        .filter((m) => !m.blocked)
+        .map((m) => ({
+          role: m.role,
+          content: m.content,
+        }));
+
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: nextMessages.map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
+          messages: cleanHistory,
           context: {
             pathname,
             groupId: currentGroupId,
@@ -490,25 +495,44 @@ export function HisaabAiWidget({ userName }: HisaabAiWidgetProps) {
 
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 429) {
+          toast.warning(data.error || 'Please slow down before sending more messages.');
+          setMessages((prev) => [
+            ...prev.map((m) => (m.id === userMsg.id ? { ...m, blocked: true } : m)),
+            {
+              id: `rl-${Date.now()}`,
+              role: 'assistant',
+              content: data.error || 'Rate limit reached. Please wait a moment and try again.',
+              blocked: true,
+            },
+          ]);
+          return;
+        }
         throw new Error(data.error || 'Failed to get AI response');
       }
 
+      const isBlocked = Boolean(data.guardBlocked);
       const assistantMsg: AiChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
         content: data.reply || 'Done.',
         actions: Array.isArray(data.actions) ? data.actions : undefined,
+        blocked: isBlocked,
       };
-      setMessages((prev) => [...prev, assistantMsg]);
+      setMessages((prev) => [
+        ...prev.map((m) => (isBlocked && m.id === userMsg.id ? { ...m, blocked: true } : m)),
+        assistantMsg,
+      ]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Something went wrong';
       toast.error(msg);
       setMessages((prev) => [
-        ...prev,
+        ...prev.map((m) => (m.id === userMsg.id ? { ...m, blocked: true } : m)),
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
           content: `Sorry, I ran into an error: ${msg}`,
+          blocked: true,
         },
       ]);
     } finally {

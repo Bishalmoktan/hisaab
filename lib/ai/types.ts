@@ -62,4 +62,5 @@ export interface AiChatMessage {
   role: 'user' | 'assistant';
   content: string;
   actions?: AiCardAction[];
+  blocked?: boolean;
 }
