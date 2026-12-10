@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ChatGroq } from '@langchain/groq';
 import { tool } from '@langchain/core/tools';
@@ -24,176 +23,26 @@ import {
   OFF_TOPIC_REFUSAL,
   preCheckDomainScope,
 } from '@/lib/ai/guardrails';
-import {
-  calculatePairwiseDebts,
-  calculateUserBalances,
-  simplifyDebts,
-} from '@/lib/services/balances';
-import type { GroupWithMembers, User } from '@/lib/types';
 import type { AiCardAction } from '@/lib/ai/types';
+import {
+  createLedgerService,
+  type LedgerContext,
+  type LedgerUserIdentity,
+} from '@/lib/ledger-core/ledger-tools';
 
-export interface LedgerChatContext {
-  pathname?: string;
-  groupId?: string;
-  currentDate?: string;
-}
+export type LedgerChatContext = LedgerContext;
+export type { LedgerUserIdentity };
 
-export interface LedgerUserIdentity {
-  id: string;
-  name: string;
-  email: string;
-}
-
-type SplitStatus = 'pending' | 'paid' | 'approved';
-
-interface RawExpenseRow {
-  id: string;
-  group_id: string;
-  paid_by: string;
-  title: string;
-  total_amount: number;
-  date: string;
-  created_at: string;
-  splits: {
-    id: string;
-    user_id: string;
-    amount_owed: number;
-    status: SplitStatus;
-  }[];
-}
-
-function getMonthRange(year: number, month: number) {
-  const lastDay = new Date(year, month, 0).getDate();
-  const mm = String(month).padStart(2, '0');
-  return {
-    startDate: `${year}-${mm}-01`,
-    endDate: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
-  };
-}
-
-function roundCurrency(amount: number): number {
-  return Math.round(amount * 100) / 100;
-}
-
-async function fetchUserGroups(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<GroupWithMembers[]> {
-  const { data: memberships } = await supabase
-    .from('group_members')
-    .select('group_id')
-    .eq('user_id', userId);
-
-  const groupIds = ((memberships as { group_id: string }[]) ?? []).map(
-    (m) => m.group_id,
-  );
-  if (groupIds.length === 0) return [];
-
-  const { data } = await supabase
-    .from('groups')
-    .select(
-      `
-      *,
-      members:group_members(
-        *,
-        user:users(id, name, email, avatar_url, created_at)
-      )
-    `,
-    )
-    .in('id', groupIds)
-    .order('created_at', { ascending: false });
-
-  return (data as GroupWithMembers[]) ?? [];
-}
-
-function findMatchingGroup(
-  groups: GroupWithMembers[],
-  groupQuery?: string | null,
-  fallbackGroupId?: string,
-): GroupWithMembers | undefined {
-  const q = groupQuery?.trim();
-  if (q) {
-    const byId = groups.find((g) => g.id === q);
-    if (byId) return byId;
-
-    const lower = q.toLowerCase();
-    const exact = groups.find((g) => g.name.trim().toLowerCase() === lower);
-    if (exact) return exact;
-
-    const partial = groups.find((g) => g.name.toLowerCase().includes(lower));
-    if (partial) return partial;
-  }
-
-  if (fallbackGroupId) {
-    return groups.find((g) => g.id === fallbackGroupId);
-  }
-  return undefined;
-}
-
-function findMatchingMembers<T extends { user_id: string; user: User }>(
-  members: T[],
-  query: string,
-): T[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-
-  const exactId = members.filter((m) => m.user_id === query.trim());
-  if (exactId.length > 0) return exactId;
-
-  const exactEmail = members.filter(
-    (m) => m.user.email.toLowerCase() === q,
-  );
-  if (exactEmail.length > 0) return exactEmail;
-
-  const exactName = members.filter(
-    (m) => m.user.name.trim().toLowerCase() === q,
-  );
-  if (exactName.length > 0) return exactName;
-
-  return members.filter(
-    (m) =>
-      m.user.name.toLowerCase().includes(q) ||
-      m.user.email.toLowerCase().includes(q),
-  );
-}
-
-function createLedgerTools(
+function createLangGraphTools(
   supabase: SupabaseClient,
   currentUser: LedgerUserIdentity,
-  context: LedgerChatContext,
+  context: LedgerContext,
   collectedActions: AiCardAction[],
 ) {
-  let cachedGroupsPromise: Promise<GroupWithMembers[]> | null = null;
-  const getGroups = () => {
-    if (!cachedGroupsPromise) {
-      cachedGroupsPromise = fetchUserGroups(supabase, currentUser.id);
-    }
-    return cachedGroupsPromise;
-  };
+  const ledger = createLedgerService(supabase, currentUser, context);
 
   const listMyGroups = tool(
-    async () => {
-      const groups = await getGroups();
-      if (groups.length === 0) {
-        return JSON.stringify({ groups: [], note: 'User has not joined any groups yet.' });
-      }
-      return JSON.stringify({
-        currentContextGroupId: context.groupId ?? null,
-        groups: groups.map((g) => ({
-          id: g.id,
-          name: g.name,
-          description: g.description,
-          memberCount: g.members.length,
-          members: g.members.map((m) => ({
-            userId: m.user_id,
-            name: m.user.name,
-            email: m.user.email,
-            role: m.role,
-            isCurrentUser: m.user_id === currentUser.id,
-          })),
-        })),
-      });
-    },
+    async () => JSON.stringify(await ledger.listMyGroups()),
     {
       name: 'list_my_groups',
       description:
@@ -203,96 +52,7 @@ function createLedgerTools(
   );
 
   const getMyBalances = tool(
-    async ({ groupQuery }) => {
-      const groups = await getGroups();
-      if (groups.length === 0) {
-        return JSON.stringify({ totalOwed: 0, totalToReceive: 0, netBalance: 0, groups: [] });
-      }
-
-      const targetGroups = groupQuery?.trim()
-        ? (() => {
-            const matched = findMatchingGroup(groups, groupQuery, context.groupId);
-            return matched ? [matched] : groups;
-          })()
-        : groups;
-
-      const groupIds = targetGroups.map((g) => g.id);
-
-      const { data: unsettledRows } = await supabase
-        .from('expenses')
-        .select(
-          `
-          id,
-          group_id,
-          title,
-          date,
-          total_amount,
-          paid_by,
-          splits:expense_splits!inner(
-            id,
-            user_id,
-            amount_owed,
-            status
-          )
-        `,
-        )
-        .in('group_id', groupIds)
-        .neq('splits.status', 'approved');
-
-      const rows = (unsettledRows as RawExpenseRow[]) ?? [];
-      let totalOwed = 0;
-      let totalToReceive = 0;
-
-      const perGroup = targetGroups.map((group) => {
-        const groupExpenses = rows.filter((r) => r.group_id === group.id);
-        const memberUsers = group.members.map((m) => m.user);
-        const userById = new Map(memberUsers.map((u) => [u.id, u]));
-
-        const balances = calculateUserBalances(groupExpenses, memberUsers);
-        const myBal = balances.find((b) => b.userId === currentUser.id);
-        const pairwise = calculatePairwiseDebts(groupExpenses);
-
-        const owed = roundCurrency(myBal?.totalOwed ?? 0);
-        const toReceive = roundCurrency(myBal?.totalToReceive ?? 0);
-        totalOwed += owed;
-        totalToReceive += toReceive;
-
-        const youOweList = pairwise
-          .filter((d) => d.fromUserId === currentUser.id)
-          .map((d) => ({
-            toUserId: d.toUserId,
-            toName: userById.get(d.toUserId)?.name ?? 'Member',
-            amount: roundCurrency(d.amount),
-          }));
-
-        const owedToYouList = pairwise
-          .filter((d) => d.toUserId === currentUser.id)
-          .map((d) => ({
-            fromUserId: d.fromUserId,
-            fromName: userById.get(d.fromUserId)?.name ?? 'Member',
-            amount: roundCurrency(d.amount),
-          }));
-
-        return {
-          groupId: group.id,
-          groupName: group.name,
-          youOwe: owed,
-          owedToYou: toReceive,
-          netBalance: roundCurrency(toReceive - owed),
-          youOweMembers: youOweList,
-          owedToYouByMembers: owedToYouList,
-        };
-      });
-
-      return JSON.stringify({
-        overall: {
-          totalOwed: roundCurrency(totalOwed),
-          totalToReceive: roundCurrency(totalToReceive),
-          netBalance: roundCurrency(totalToReceive - totalOwed),
-        },
-        groups: perGroup,
-      });
-    },
+    async ({ groupQuery }) => JSON.stringify(await ledger.getMyBalances(groupQuery)),
     {
       name: 'get_my_balances',
       description:
@@ -308,74 +68,8 @@ function createLedgerTools(
   );
 
   const getGroupSettlementPlan = tool(
-    async ({ groupQuery }) => {
-      const groups = await getGroups();
-      const group = findMatchingGroup(groups, groupQuery, context.groupId);
-      if (!group) {
-        return JSON.stringify({
-          error: 'Could not identify which group to inspect. Please specify the group name.',
-          availableGroups: groups.map((g) => ({ id: g.id, name: g.name })),
-        });
-      }
-
-      const { data: unsettledRows } = await supabase
-        .from('expenses')
-        .select(
-          `
-          id,
-          group_id,
-          title,
-          date,
-          total_amount,
-          paid_by,
-          splits:expense_splits!inner(
-            id,
-            user_id,
-            amount_owed,
-            status
-          )
-        `,
-        )
-        .eq('group_id', group.id)
-        .neq('splits.status', 'approved');
-
-      const rows = (unsettledRows as RawExpenseRow[]) ?? [];
-      const memberUsers = group.members.map((m) => m.user);
-      const userById = new Map(memberUsers.map((u) => [u.id, u]));
-
-      const userBalances = calculateUserBalances(rows, memberUsers).map((b) => ({
-        userId: b.userId,
-        name: b.user.name,
-        totalOwed: roundCurrency(b.totalOwed),
-        totalToReceive: roundCurrency(b.totalToReceive),
-        netBalance: roundCurrency(b.netBalance),
-      }));
-
-      const pairwiseDebts = calculatePairwiseDebts(rows).map((d) => ({
-        fromUserId: d.fromUserId,
-        fromName: userById.get(d.fromUserId)?.name ?? 'Member',
-        toUserId: d.toUserId,
-        toName: userById.get(d.toUserId)?.name ?? 'Member',
-        amount: roundCurrency(d.amount),
-      }));
-
-      const simplifiedTransfers = simplifyDebts(calculatePairwiseDebts(rows)).map((d) => ({
-        fromUserId: d.fromUserId,
-        fromName: userById.get(d.fromUserId)?.name ?? 'Member',
-        toUserId: d.toUserId,
-        toName: userById.get(d.toUserId)?.name ?? 'Member',
-        amount: roundCurrency(d.amount),
-      }));
-
-      return JSON.stringify({
-        groupId: group.id,
-        groupName: group.name,
-        groupPath: `/groups/${group.id}`,
-        memberBalances: userBalances,
-        directPairwiseDebts: pairwiseDebts,
-        minimumSettlementTransfers: simplifiedTransfers,
-      });
-    },
+    async ({ groupQuery }) =>
+      JSON.stringify(await ledger.getGroupSettlementPlan(groupQuery)),
     {
       name: 'get_group_settlement_plan',
       description:
@@ -391,109 +85,7 @@ function createLedgerTools(
   );
 
   const searchExpenses = tool(
-    async ({ groupQuery, searchText, paidByQuery, statusFilter, startDate, endDate, limit }) => {
-      const groups = await getGroups();
-      if (groups.length === 0) return JSON.stringify({ expenses: [] });
-
-      let targetGroupIds = groups.map((g) => g.id);
-      let matchedGroup: GroupWithMembers | undefined;
-      if (groupQuery?.trim()) {
-        matchedGroup = findMatchingGroup(groups, groupQuery, context.groupId);
-        if (matchedGroup) {
-          targetGroupIds = [matchedGroup.id];
-        }
-      }
-
-      const memberLookup = new Map<string, User>();
-      const groupNameLookup = new Map<string, string>();
-      groups.forEach((g) => {
-        groupNameLookup.set(g.id, g.name);
-        g.members.forEach((m) => memberLookup.set(m.user_id, m.user));
-      });
-
-      const cappedLimit = Math.min(30, Math.max(1, limit ?? 15));
-      let query = supabase
-        .from('expenses')
-        .select(
-          `
-          id,
-          group_id,
-          paid_by,
-          title,
-          total_amount,
-          date,
-          created_at,
-          splits:expense_splits(id, user_id, amount_owed, status)
-        `,
-        )
-        .in('group_id', targetGroupIds)
-        .order('date', { ascending: false })
-        .order('created_at', { ascending: false });
-
-      if (searchText?.trim()) {
-        query = query.ilike('title', `%${searchText.trim()}%`);
-      }
-      if (startDate?.trim()) {
-        query = query.gte('date', startDate.trim());
-      }
-      if (endDate?.trim()) {
-        query = query.lte('date', endDate.trim());
-      }
-      if (paidByQuery?.trim()) {
-        const pool = matchedGroup
-          ? matchedGroup.members
-          : groups.flatMap((g) => g.members);
-        const matches = findMatchingMembers(pool, paidByQuery);
-        if (matches.length > 0) {
-          query = query.in(
-            'paid_by',
-            Array.from(new Set(matches.map((m) => m.user_id))),
-          );
-        }
-      }
-
-      const { data, error } = await query.limit(statusFilter ? 60 : cappedLimit);
-      if (error || !data) {
-        return JSON.stringify({ expenses: [], error: error?.message });
-      }
-
-      let rows = data as RawExpenseRow[];
-      if (statusFilter && statusFilter !== 'all') {
-        rows = rows.filter((exp) => {
-          if (statusFilter === 'unsettled') {
-            return exp.splits.some((s) => s.status !== 'approved');
-          }
-          if (statusFilter === 'my_pending') {
-            return exp.splits.some(
-              (s) => s.user_id === currentUser.id && s.status === 'pending',
-            );
-          }
-          return exp.splits.some((s) => s.status === statusFilter);
-        });
-      }
-
-      const sliced = rows.slice(0, cappedLimit);
-      return JSON.stringify({
-        count: sliced.length,
-        expenses: sliced.map((exp) => {
-          const mySplit = exp.splits.find((s) => s.user_id === currentUser.id);
-          return {
-            expenseId: exp.id,
-            expensePath: `/expenses/${exp.id}`,
-            groupId: exp.group_id,
-            groupName: groupNameLookup.get(exp.group_id) ?? 'Group',
-            title: exp.title,
-            date: exp.date,
-            totalAmount: roundCurrency(Number(exp.total_amount)),
-            paidByName: memberLookup.get(exp.paid_by)?.name ?? 'Member',
-            paidByMe: exp.paid_by === currentUser.id,
-            myShare: mySplit ? roundCurrency(Number(mySplit.amount_owed)) : 0,
-            mySplitStatus: mySplit?.status ?? null,
-            unsettledCount: exp.splits.filter((s) => s.status !== 'approved').length,
-          };
-        }),
-      });
-    },
+    async (args) => JSON.stringify(await ledger.searchExpenses(args)),
     {
       name: 'search_expenses',
       description:
@@ -515,158 +107,7 @@ function createLedgerTools(
   );
 
   const getMonthlySpendingSummary = tool(
-    async ({ year, month, groupQuery }) => {
-      const groups = await getGroups();
-      if (groups.length === 0) return JSON.stringify({ totalGroupSpending: 0, myShareTotal: 0 });
-
-      const now = new Date();
-      const targetYear = Math.min(2050, Math.max(2020, Math.trunc(year ?? now.getFullYear())));
-      const targetMonth = Math.min(12, Math.max(1, Math.trunc(month ?? now.getMonth() + 1)));
-
-      const prevMonth = targetMonth === 1 ? 12 : targetMonth - 1;
-      const prevYear = targetMonth === 1 ? targetYear - 1 : targetYear;
-
-      let targetGroups = groups;
-      if (groupQuery?.trim()) {
-        const matched = findMatchingGroup(groups, groupQuery, context.groupId);
-        if (matched) targetGroups = [matched];
-      }
-
-      const groupIds = targetGroups.map((g) => g.id);
-      const groupNames = new Map(targetGroups.map((g) => [g.id, g.name]));
-      const memberNames = new Map<string, string>();
-      targetGroups.forEach((g) =>
-        g.members.forEach((m) => memberNames.set(m.user_id, m.user.name)),
-      );
-
-      const currentRange = getMonthRange(targetYear, targetMonth);
-      const prevRange = getMonthRange(prevYear, prevMonth);
-
-      const [{ data: currRows }, { data: prevRows }] = await Promise.all([
-        supabase
-          .from('expenses')
-          .select(
-            'id, group_id, title, date, total_amount, paid_by, splits:expense_splits(user_id, amount_owed)',
-          )
-          .in('group_id', groupIds)
-          .gte('date', currentRange.startDate)
-          .lte('date', currentRange.endDate)
-          .order('date', { ascending: true }),
-        supabase
-          .from('expenses')
-          .select('id, total_amount, paid_by, splits:expense_splits(user_id, amount_owed)')
-          .in('group_id', groupIds)
-          .gte('date', prevRange.startDate)
-          .lte('date', prevRange.endDate),
-      ]);
-
-      const currentExpenses = (currRows as RawExpenseRow[]) ?? [];
-      const previousExpenses = (prevRows as RawExpenseRow[]) ?? [];
-
-      let totalGroupSpending = 0;
-      let myShareTotal = 0;
-      let myPaidTotal = 0;
-      const byDay = new Map<string, number>();
-      const byGroup = new Map<string, { groupName: string; total: number; myShare: number; count: number }>();
-      const byMemberSpend = new Map<string, { name: string; totalShare: number; totalPaid: number }>();
-
-      for (const exp of currentExpenses) {
-        const amount = Number(exp.total_amount);
-        totalGroupSpending += amount;
-        if (exp.paid_by === currentUser.id) myPaidTotal += amount;
-
-        byDay.set(exp.date, (byDay.get(exp.date) ?? 0) + amount);
-
-        const gEntry = byGroup.get(exp.group_id) ?? {
-          groupName: groupNames.get(exp.group_id) ?? 'Group',
-          total: 0,
-          myShare: 0,
-          count: 0,
-        };
-        gEntry.total += amount;
-        gEntry.count += 1;
-
-        const payerEntry = byMemberSpend.get(exp.paid_by) ?? {
-          name: memberNames.get(exp.paid_by) ?? 'Member',
-          totalShare: 0,
-          totalPaid: 0,
-        };
-        payerEntry.totalPaid += amount;
-        byMemberSpend.set(exp.paid_by, payerEntry);
-
-        for (const s of exp.splits) {
-          const share = Number(s.amount_owed);
-          if (s.user_id === currentUser.id) {
-            myShareTotal += share;
-            gEntry.myShare += share;
-          }
-          const mEntry = byMemberSpend.get(s.user_id) ?? {
-            name: memberNames.get(s.user_id) ?? 'Member',
-            totalShare: 0,
-            totalPaid: 0,
-          };
-          mEntry.totalShare += share;
-          byMemberSpend.set(s.user_id, mEntry);
-        }
-
-        byGroup.set(exp.group_id, gEntry);
-      }
-
-      let prevTotalGroupSpending = 0;
-      let prevMyShareTotal = 0;
-      for (const exp of previousExpenses) {
-        prevTotalGroupSpending += Number(exp.total_amount);
-        for (const s of exp.splits) {
-          if (s.user_id === currentUser.id) prevMyShareTotal += Number(s.amount_owed);
-        }
-      }
-
-      let peakDay: { date: string; amount: number } | null = null;
-      byDay.forEach((amount, date) => {
-        if (!peakDay || amount > peakDay.amount) {
-          peakDay = { date, amount: roundCurrency(amount) };
-        }
-      });
-
-      const topExpenses = [...currentExpenses]
-        .sort((a, b) => Number(b.total_amount) - Number(a.total_amount))
-        .slice(0, 5)
-        .map((e) => ({
-          expenseId: e.id,
-          expensePath: `/expenses/${e.id}`,
-          title: e.title,
-          date: e.date,
-          amount: roundCurrency(Number(e.total_amount)),
-          groupName: groupNames.get(e.group_id) ?? 'Group',
-        }));
-
-      return JSON.stringify({
-        period: `${targetYear}-${String(targetMonth).padStart(2, '0')}`,
-        transactionCount: currentExpenses.length,
-        totalGroupSpending: roundCurrency(totalGroupSpending),
-        myShareTotal: roundCurrency(myShareTotal),
-        myPaidTotal: roundCurrency(myPaidTotal),
-        previousPeriod: `${prevYear}-${String(prevMonth).padStart(2, '0')}`,
-        previousTotalGroupSpending: roundCurrency(prevTotalGroupSpending),
-        previousMyShareTotal: roundCurrency(prevMyShareTotal),
-        peakSpendingDay: peakDay,
-        byGroup: Array.from(byGroup.entries()).map(([groupId, v]) => ({
-          groupId,
-          ...v,
-          total: roundCurrency(v.total),
-          myShare: roundCurrency(v.myShare),
-        })),
-        memberLeaderboard: Array.from(byMemberSpend.entries())
-          .map(([userId, v]) => ({
-            userId,
-            name: v.name,
-            totalShare: roundCurrency(v.totalShare),
-            totalPaid: roundCurrency(v.totalPaid),
-          }))
-          .sort((a, b) => b.totalShare - a.totalShare),
-        topExpenses,
-      });
-    },
+    async (args) => JSON.stringify(await ledger.getMonthlySpendingSummary(args)),
     {
       name: 'get_monthly_spending_summary',
       description:
@@ -680,102 +121,7 @@ function createLedgerTools(
   );
 
   const getPendingActions = tool(
-    async () => {
-      const groups = await getGroups();
-      if (groups.length === 0) {
-        return JSON.stringify({ toPay: [], toApprove: [] });
-      }
-      const groupIds = groups.map((g) => g.id);
-      const groupNames = new Map(groups.map((g) => [g.id, g.name]));
-      const userMap = new Map<string, User>();
-      groups.forEach((g) => g.members.forEach((m) => userMap.set(m.user_id, m.user)));
-
-      const { data } = await supabase
-        .from('expenses')
-        .select(
-          `
-          id,
-          group_id,
-          title,
-          date,
-          paid_by,
-          splits:expense_splits!inner(id, user_id, amount_owed, status)
-        `,
-        )
-        .in('group_id', groupIds)
-        .neq('splits.status', 'approved')
-        .order('date', { ascending: false });
-
-      const rows = (data as RawExpenseRow[]) ?? [];
-      const toPayMap = new Map<
-        string,
-        {
-          groupId: string;
-          groupName: string;
-          payeeId: string;
-          payeeName: string;
-          totalAmount: number;
-          splitCount: number;
-        }
-      >();
-      const toApproveMap = new Map<
-        string,
-        {
-          groupId: string;
-          groupName: string;
-          fromUserId: string;
-          fromUserName: string;
-          totalAmount: number;
-          splitCount: number;
-        }
-      >();
-
-      for (const exp of rows) {
-        const gName = groupNames.get(exp.group_id) ?? 'Group';
-        for (const split of exp.splits) {
-          if (split.user_id === currentUser.id && exp.paid_by !== currentUser.id && split.status === 'pending') {
-            const key = `${exp.group_id}:${exp.paid_by}`;
-            const item = toPayMap.get(key) ?? {
-              groupId: exp.group_id,
-              groupName: gName,
-              payeeId: exp.paid_by,
-              payeeName: userMap.get(exp.paid_by)?.name ?? 'Member',
-              totalAmount: 0,
-              splitCount: 0,
-            };
-            item.totalAmount += Number(split.amount_owed);
-            item.splitCount += 1;
-            toPayMap.set(key, item);
-          }
-
-          if (exp.paid_by === currentUser.id && split.user_id !== currentUser.id && split.status === 'paid') {
-            const key = `${exp.group_id}:${split.user_id}`;
-            const item = toApproveMap.get(key) ?? {
-              groupId: exp.group_id,
-              groupName: gName,
-              fromUserId: split.user_id,
-              fromUserName: userMap.get(split.user_id)?.name ?? 'Member',
-              totalAmount: 0,
-              splitCount: 0,
-            };
-            item.totalAmount += Number(split.amount_owed);
-            item.splitCount += 1;
-            toApproveMap.set(key, item);
-          }
-        }
-      }
-
-      return JSON.stringify({
-        pendingPaymentsToMake: Array.from(toPayMap.values()).map((x) => ({
-          ...x,
-          totalAmount: roundCurrency(x.totalAmount),
-        })),
-        paymentsAwaitingYourApproval: Array.from(toApproveMap.values()).map((x) => ({
-          ...x,
-          totalAmount: roundCurrency(x.totalAmount),
-        })),
-      });
-    },
+    async () => JSON.stringify(await ledger.getPendingActions()),
     {
       name: 'get_pending_actions',
       description:
@@ -785,171 +131,14 @@ function createLedgerTools(
   );
 
   const preparePaymentWithQr = tool(
-    async ({ payeeQuery, groupQuery, expenseId }) => {
-      const groups = await getGroups();
-      if (groups.length === 0) {
-        return JSON.stringify({ error: 'You are not a member of any groups yet.' });
+    async (args) => {
+      const result = await ledger.preparePaymentWithQr(args);
+      if (result.error) {
+        return JSON.stringify({ error: result.error });
       }
-
-      const explicitGroup = findMatchingGroup(groups, groupQuery, context.groupId);
-      const searchGroups = groupQuery?.trim() && explicitGroup
-        ? [explicitGroup]
-        : explicitGroup
-          ? [explicitGroup, ...groups.filter((g) => g.id !== explicitGroup.id)]
-          : groups;
-
-      // Collect candidate matches across groups
-      const candidates: { group: GroupWithMembers; member: User }[] = [];
-      for (const g of searchGroups) {
-        const matches = findMatchingMembers(
-          g.members.filter((m) => m.user_id !== currentUser.id),
-          payeeQuery,
-        );
-        matches.forEach((m) => candidates.push({ group: g, member: m.user }));
-      }
-
-      if (candidates.length === 0) {
-        return JSON.stringify({
-          error: `Could not find a group member matching "${payeeQuery}".`,
-        });
-      }
-
-      // Fetch full bank_qr for unique matched payee IDs
-      const uniquePayeeIds = Array.from(new Set(candidates.map((c) => c.member.id)));
-      const { data: payeeProfiles } = await supabase
-        .from('users')
-        .select('id, name, email, bank_qr')
-        .in('id', uniquePayeeIds);
-
-      const profileById = new Map(
-        ((payeeProfiles as { id: string; name: string; email: string; bank_qr: string | null }[]) ?? []).map(
-          (u) => [u.id, u],
-        ),
-      );
-
-      // Query pending splits for current user owed to these payees
-      const targetGroupIds = Array.from(new Set(candidates.map((c) => c.group.id)));
-      let expQuery = supabase
-        .from('expenses')
-        .select(
-          `
-          id,
-          group_id,
-          title,
-          date,
-          paid_by,
-          splits:expense_splits!inner(id, user_id, amount_owed, status)
-        `,
-        )
-        .in('group_id', targetGroupIds)
-        .in('paid_by', uniquePayeeIds)
-        .eq('splits.user_id', currentUser.id)
-        .eq('splits.status', 'pending')
-        .order('date', { ascending: false });
-
-      if (expenseId?.trim()) {
-        expQuery = expQuery.eq('id', expenseId.trim());
-      }
-
-      const { data: pendingRows } = await expQuery;
-      const rows = (pendingRows as RawExpenseRow[]) ?? [];
-
-      const emittedSummaries: {
-        groupId: string;
-        groupName: string;
-        payeeName: string;
-        hasBankQr: boolean;
-        totalAmountOwed: number;
-        pendingSplitCount: number;
-      }[] = [];
-
-      // Group pending rows by (groupId, payeeId)
-      const groupedKeys = new Set<string>();
-      for (const row of rows) {
-        const key = `${row.group_id}:${row.paid_by}`;
-        if (groupedKeys.has(key)) continue;
-        groupedKeys.add(key);
-
-        const group = groups.find((g) => g.id === row.group_id);
-        const payeeProfile = profileById.get(row.paid_by);
-        if (!group || !payeeProfile) continue;
-
-        const matchingExpenses = rows.filter(
-          (r) => r.group_id === row.group_id && r.paid_by === row.paid_by,
-        );
-        const items = matchingExpenses.flatMap((exp) =>
-          exp.splits
-            .filter((s) => s.user_id === currentUser.id && s.status === 'pending')
-            .map((s) => ({
-              expenseId: exp.id,
-              splitId: s.id,
-              title: exp.title,
-              date: exp.date,
-              amountOwed: roundCurrency(Number(s.amount_owed)),
-            })),
-        );
-
-        const totalOwed = roundCurrency(
-          items.reduce((sum, item) => sum + item.amountOwed, 0),
-        );
-
-        const actionCard: AiCardAction = {
-          id: randomUUID(),
-          type: 'payment',
-          groupId: group.id,
-          groupName: group.name,
-          payeeId: payeeProfile.id,
-          payeeName: payeeProfile.name,
-          payeeEmail: payeeProfile.email,
-          payeeBankQr: payeeProfile.bank_qr ?? null,
-          totalAmountOwed: totalOwed,
-          pendingSplitCount: items.length,
-          expenseId: expenseId?.trim() || (items.length === 1 ? items[0].expenseId : undefined),
-          splitId: expenseId?.trim() && items.length === 1 ? items[0].splitId : undefined,
-          expenses: items,
-        };
-        collectedActions.push(actionCard);
-        emittedSummaries.push({
-          groupId: group.id,
-          groupName: group.name,
-          payeeName: payeeProfile.name,
-          hasBankQr: Boolean(payeeProfile.bank_qr),
-          totalAmountOwed: totalOwed,
-          pendingSplitCount: items.length,
-        });
-      }
-
-      // If no pending splits exist, still show QR card for the primary matched candidate so the user can view/scan their Bank QR
-      if (emittedSummaries.length === 0) {
-        const primary = candidates[0];
-        const payeeProfile = profileById.get(primary.member.id);
-        if (payeeProfile) {
-          collectedActions.push({
-            id: randomUUID(),
-            type: 'payment',
-            groupId: primary.group.id,
-            groupName: primary.group.name,
-            payeeId: payeeProfile.id,
-            payeeName: payeeProfile.name,
-            payeeEmail: payeeProfile.email,
-            payeeBankQr: payeeProfile.bank_qr ?? null,
-            totalAmountOwed: 0,
-            pendingSplitCount: 0,
-            expenses: [],
-          });
-          emittedSummaries.push({
-            groupId: primary.group.id,
-            groupName: primary.group.name,
-            payeeName: payeeProfile.name,
-            hasBankQr: Boolean(payeeProfile.bank_qr),
-            totalAmountOwed: 0,
-            pendingSplitCount: 0,
-          });
-        }
-      }
-
+      result.cards.forEach((c) => collectedActions.push(c));
       return JSON.stringify({
-        paymentCardsShownInUi: emittedSummaries,
+        paymentCardsShownInUi: result.summaries,
         note: 'Interactive payment card(s) with the payee Bank QR (if uploaded) and Confirm & Mark Paid button have been attached to the chat response.',
       });
     },
@@ -966,115 +155,19 @@ function createLedgerTools(
   );
 
   const prepareExpenseDraft = tool(
-    async ({ groupQuery, title, totalAmount, date, notes, participantQueries, customSplits }) => {
-      const cleanTitle = title?.trim() ?? '';
-      const numericTotal = Number(totalAmount ?? 0);
-      if (!cleanTitle || !Number.isFinite(numericTotal) || numericTotal <= 0) {
-        return JSON.stringify({
-          error:
-            'Missing required expense details. Ask the user for BOTH the expense title/description and a total amount greater than 0 before calling prepare_expense_draft.',
-        });
+    async (args) => {
+      const result = await ledger.prepareExpenseDraft(args);
+      if (result.error || !result.card) {
+        return JSON.stringify(result);
       }
-
-      const groups = await getGroups();
-      const group = findMatchingGroup(groups, groupQuery, context.groupId);
-      if (!group) {
-        return JSON.stringify({
-          error: 'Could not determine which group to add the expense to. Please ask the user which group.',
-          availableGroups: groups.map((g) => ({ id: g.id, name: g.name })),
-        });
-      }
-
-      let resolvedSplits: { userId: string; name: string; amountOwed: number }[] = [];
-
-      if (customSplits && customSplits.length > 0) {
-        for (const item of customSplits) {
-          if (!Number.isFinite(item.amount) || item.amount < 0) {
-            return JSON.stringify({ error: `Invalid split amount for "${item.memberQuery}".` });
-          }
-          const matches =
-            item.memberQuery.toLowerCase() === 'me' ||
-            item.memberQuery.toLowerCase() === 'self'
-              ? group.members.filter((m) => m.user_id === currentUser.id)
-              : findMatchingMembers(group.members, item.memberQuery);
-
-          if (matches.length === 0) {
-            return JSON.stringify({
-              error: `Member "${item.memberQuery}" not found in group "${group.name}".`,
-              members: group.members.map((m) => m.user.name),
-            });
-          }
-          resolvedSplits.push({
-            userId: matches[0].user_id,
-            name: matches[0].user.name,
-            amountOwed: roundCurrency(item.amount),
-          });
-        }
-      } else {
-        let selectedMembers = group.members;
-        if (participantQueries && participantQueries.length > 0) {
-          const pickedMap = new Map<string, (typeof group.members)[number]>();
-          for (const pq of participantQueries) {
-            const matches =
-              pq.toLowerCase() === 'me' || pq.toLowerCase() === 'self'
-                ? group.members.filter((m) => m.user_id === currentUser.id)
-                : findMatchingMembers(group.members, pq);
-            if (matches.length === 0) {
-              return JSON.stringify({
-                error: `Member "${pq}" not found in group "${group.name}".`,
-                members: group.members.map((m) => m.user.name),
-              });
-            }
-            pickedMap.set(matches[0].user_id, matches[0]);
-          }
-          selectedMembers = Array.from(pickedMap.values());
-        }
-
-        if (selectedMembers.length === 0) {
-          return JSON.stringify({ error: 'No valid participants found.' });
-        }
-
-        const count = selectedMembers.length;
-        const baseShare = Math.floor((numericTotal / count) * 100) / 100;
-        const remainder = roundCurrency(numericTotal - baseShare * count);
-
-        resolvedSplits = selectedMembers.map((m, idx) => ({
-          userId: m.user_id,
-          name: m.user.name,
-          amountOwed: idx === 0 ? roundCurrency(baseShare + remainder) : baseShare,
-        }));
-      }
-
-      const splitSum = roundCurrency(
-        resolvedSplits.reduce((acc, s) => acc + s.amountOwed, 0),
-      );
-      if (Math.abs(splitSum - numericTotal) > 0.02) {
-        return JSON.stringify({
-          error: `Custom split amounts sum to ${splitSum}, which does not match total ${numericTotal}.`,
-        });
-      }
-
-      const targetDate = date?.trim() || context.currentDate || new Date().toISOString().slice(0, 10);
-
-      collectedActions.push({
-        id: randomUUID(),
-        type: 'create_expense',
-        groupId: group.id,
-        groupName: group.name,
-        title: cleanTitle,
-        totalAmount: roundCurrency(numericTotal),
-        date: targetDate,
-        notes: notes?.trim() ?? '',
-        splits: resolvedSplits,
-      });
-
+      collectedActions.push(result.card);
       return JSON.stringify({
         draftCreated: true,
-        groupName: group.name,
-        title: cleanTitle,
-        totalAmount: roundCurrency(numericTotal),
-        date: targetDate,
-        splits: resolvedSplits,
+        groupName: result.card.groupName,
+        title: result.card.title,
+        totalAmount: result.card.totalAmount,
+        date: result.card.date,
+        splits: result.card.splits,
         note: 'Interactive expense draft card has been attached so the user can review and click Confirm & Add Expense.',
       });
     },
@@ -1108,102 +201,20 @@ function createLedgerTools(
   );
 
   const prepareApprovePayment = tool(
-    async ({ fromUserQuery, groupQuery }) => {
-      const groups = await getGroups();
-      const group = findMatchingGroup(groups, groupQuery, context.groupId);
-      const searchGroups = group ? [group] : groups;
-
-      const candidates: { group: GroupWithMembers; member: User }[] = [];
-      for (const g of searchGroups) {
-        const matches = findMatchingMembers(
-          g.members.filter((m) => m.user_id !== currentUser.id),
-          fromUserQuery,
-        );
-        matches.forEach((m) => candidates.push({ group: g, member: m.user }));
+    async (args) => {
+      const result = await ledger.prepareApprovePayment(args);
+      if (result.error) {
+        return JSON.stringify({ error: result.error });
       }
-
-      if (candidates.length === 0) {
-        return JSON.stringify({ error: `No group member found matching "${fromUserQuery}".` });
-      }
-
-      const targetGroupIds = Array.from(new Set(candidates.map((c) => c.group.id)));
-      const targetUserIds = Array.from(new Set(candidates.map((c) => c.member.id)));
-
-      const { data: paidRows } = await supabase
-        .from('expenses')
-        .select(
-          `
-          id,
-          group_id,
-          title,
-          date,
-          paid_by,
-          splits:expense_splits!inner(id, user_id, amount_owed, status)
-        `,
-        )
-        .in('group_id', targetGroupIds)
-        .eq('paid_by', currentUser.id)
-        .in('splits.user_id', targetUserIds)
-        .eq('splits.status', 'paid');
-
-      const rows = (paidRows as RawExpenseRow[]) ?? [];
-      if (rows.length === 0) {
+      if (result.cards.length === 0) {
         return JSON.stringify({
           found: 0,
-          note: `No payments marked as paid by "${fromUserQuery}" are currently awaiting your approval.`,
+          note: `No payments marked as paid by "${args.fromUserQuery}" are currently awaiting your approval.`,
         });
       }
-
-      const emitted: { groupName: string; fromUserName: string; totalAmount: number; count: number }[] = [];
-      const seenKeys = new Set<string>();
-
-      for (const row of rows) {
-        for (const split of row.splits) {
-          const key = `${row.group_id}:${split.user_id}`;
-          if (seenKeys.has(key)) continue;
-          seenKeys.add(key);
-
-          const matchedGroup = groups.find((g) => g.id === row.group_id);
-          const matchedMember = matchedGroup?.members.find((m) => m.user_id === split.user_id)?.user;
-          if (!matchedGroup || !matchedMember) continue;
-
-          const items = rows
-            .filter((r) => r.group_id === row.group_id)
-            .flatMap((exp) =>
-              exp.splits
-                .filter((s) => s.user_id === split.user_id && s.status === 'paid')
-                .map((s) => ({
-                  expenseId: exp.id,
-                  splitId: s.id,
-                  title: exp.title,
-                  date: exp.date,
-                  amountOwed: roundCurrency(Number(s.amount_owed)),
-                })),
-            );
-
-          const total = roundCurrency(items.reduce((acc, i) => acc + i.amountOwed, 0));
-          collectedActions.push({
-            id: randomUUID(),
-            type: 'approve_payment',
-            groupId: matchedGroup.id,
-            groupName: matchedGroup.name,
-            fromUserId: matchedMember.id,
-            fromUserName: matchedMember.name,
-            totalAmount: total,
-            paidSplitCount: items.length,
-            expenses: items,
-          });
-          emitted.push({
-            groupName: matchedGroup.name,
-            fromUserName: matchedMember.name,
-            totalAmount: total,
-            count: items.length,
-          });
-        }
-      }
-
+      result.cards.forEach((c) => collectedActions.push(c));
       return JSON.stringify({
-        approvalCardsShownInUi: emitted,
+        approvalCardsShownInUi: result.summaries,
         note: 'Interactive approval card(s) attached so the user can confirm.',
       });
     },
@@ -1274,7 +285,7 @@ export async function runLedgerChatGraph(params: {
 
   const { supabase, currentUser, messages, context } = params;
   const collectedActions: AiCardAction[] = [];
-  const tools = createLedgerTools(supabase, currentUser, context, collectedActions);
+  const tools = createLangGraphTools(supabase, currentUser, context, collectedActions);
 
   let currentGroupName: string | null = null;
   if (context.groupId) {
@@ -1363,7 +374,6 @@ export async function runLedgerChatGraph(params: {
       };
     }
 
-    // Fast pass for clear ledger keywords or short greeting/confirmation follow-ups
     if (
       hasLedgerDomainSignal(latestText) ||
       FAST_CONVERSATIONAL_FOLLOWUP_RE.test(latestText)
@@ -1371,7 +381,6 @@ export async function runLedgerChatGraph(params: {
       return { guardDecision: 'allowed' as const };
     }
 
-    // Ambiguous input: classify via fast lightweight guard model before invoking 70B/27B + tools
     const previousMsg = stateMsgs.length >= 2 ? stateMsgs[stateMsgs.length - 2] : undefined;
     const previousSnippet = previousMsg
       ? `Previous turn (${previousMsg._getType()}): ${extractMessageText(previousMsg).slice(0, 220)}\n`
@@ -1420,7 +429,6 @@ export async function runLedgerChatGraph(params: {
       console.warn('[AI_GUARD] Classifier fallback triggered:', err);
     }
 
-    // Conservative fallback if classifier returned unparseable output and there is no prior context
     if (stateMsgs.length <= 1) {
       return {
         guardDecision: 'blocked_off_topic' as const,
@@ -1479,7 +487,6 @@ export async function runLedgerChatGraph(params: {
       }
     }
 
-    // If models failed only on tool schema formatting, ask user cleanly without tools
     if (sawToolUseFailed) {
       const retryNote = new SystemMessage(
         'Do not call any tool right now. If details like expense title, total amount > 0, group name, or payee name are missing, ask the user briefly to provide them.',
@@ -1532,7 +539,9 @@ export async function runLedgerChatGraph(params: {
   );
 
   const lastMessage = result.messages[result.messages.length - 1];
-  const reply = stripThinkingTags(extractMessageText(lastMessage)) || 'I could not generate a response.';
+  const reply =
+    stripThinkingTags(extractMessageText(lastMessage)) ||
+    'I could not generate a response.';
 
   const blockedReason =
     result.guardDecision === 'blocked_injection'
