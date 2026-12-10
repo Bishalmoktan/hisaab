@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PushNotificationSetup } from "@/components/push-notification/push-notification-setup";
+import { McpReleaseBanner } from "@/components/mcp/mcp-release-banner";
 
 interface Props {
   user: User;
@@ -66,6 +67,9 @@ export function DashboardClient({
             <CreateGroupModal />
           </div>
         </header>
+
+        {/* MCP Server Release Announcement */}
+        <McpReleaseBanner />
 
         {/* 3-Column Balance Strip */}
         <section aria-label="Balance summary" className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
