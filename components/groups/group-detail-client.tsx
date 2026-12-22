@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
 import { useToast } from '@/hooks/use-toast';
@@ -10,10 +11,11 @@ import type {
   GroupExpensesFilter,
   GroupUnsettledExpense,
   PaginatedExpensesResult,
+  PartialPayment,
   UserNetBalance,
   PairwiseDebt,
 } from '@/lib/types';
-import { formatCurrency } from '@/lib/services/balances';
+import { formatCurrency, getSplitRemainingAmount } from '@/lib/services/balances';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,11 +31,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { InviteMemberModal } from '@/components/groups/invite-member-modal';
+import { PartialPaymentModal } from '@/components/groups/partial-payment-modal';
 import {
   getGroupExpensesPaginated,
   getPairwiseSettledExpenses,
   markDebtAsPaidForUser,
   approveDebtPaymentsFromUser,
+  approvePartialPayment,
+  rejectPartialPayment,
+  cancelPartialPayment,
 } from '@/lib/services/expenses';
 import {
   Dialog,
@@ -62,12 +68,15 @@ import {
   ChevronLeft,
   Loader2,
   X,
+  Coins,
+  Check,
 } from 'lucide-react';
 
 interface Props {
   group: GroupWithMembers;
   initialExpensesPage: PaginatedExpensesResult;
   unsettledExpenses: GroupUnsettledExpense[];
+  partialPayments: PartialPayment[];
   balances: UserNetBalance[];
   pairwiseDebts: PairwiseDebt[];
   currentUserId: string;
@@ -77,18 +86,26 @@ export function GroupDetailClient({
   group,
   initialExpensesPage,
   unsettledExpenses,
+  partialPayments,
   balances,
   pairwiseDebts,
   currentUserId,
 }: Props) {
+  const router = useRouter();
   useRealtimeRefresh([
     { table: 'expenses', filter: `group_id=eq.${group.id}` },
     { table: 'expense_splits' },
+    { table: 'partial_payments', filter: `group_id=eq.${group.id}` },
   ]);
 
   const { toast } = useToast();
   const [loadingDebtUsers, setLoadingDebtUsers] = useState<Set<string>>(new Set());
   const [loadingOwedUsers, setLoadingOwedUsers] = useState<Set<string>>(new Set());
+  const [loadingPartialId, setLoadingPartialId] = useState<string | null>(null);
+  const [partialPayTarget, setPartialPayTarget] = useState<{
+    toUserId: string;
+    totalOwed: number;
+  } | null>(null);
   const [qrDialogData, setQrDialogData] = useState<{
     payerName: string;
     payerAvatarUrl: string | null;
@@ -190,8 +207,9 @@ export function GroupDetailClient({
       if (result.success) {
         toast({
           title: 'Success',
-          description: `Marked ${result.count} expense${result.count !== 1 ? 's' : ''} as paid`,
+          description: `Marked ${result.count} payment${result.count !== 1 ? 's' : ''} as paid`,
         });
+        router.refresh();
       } else {
         toast({
           title: 'Error',
@@ -221,8 +239,9 @@ export function GroupDetailClient({
       if (result.success) {
         toast({
           title: 'Success',
-          description: `Approved ${result.count} expense${result.count !== 1 ? 's' : ''} payment${result.count !== 1 ? 's' : ''}`,
+          description: `Approved ${result.count} payment${result.count !== 1 ? 's' : ''}`,
         });
+        router.refresh();
       } else {
         toast({
           title: 'Error',
@@ -242,6 +261,120 @@ export function GroupDetailClient({
         next.delete(fromUserId);
         return next;
       });
+    }
+  };
+
+  // Partial payment helpers
+  const getPendingPartialsBetween = (fromUserId: string, toUserId: string) =>
+    partialPayments.filter(
+      (p) => p.from_user_id === fromUserId && p.to_user_id === toUserId && p.status === 'paid'
+    );
+
+  const getApprovedPartialsTotalBetween = (fromUserId: string, toUserId: string) =>
+    Math.round(
+      partialPayments
+        .filter(
+          (p) => p.from_user_id === fromUserId && p.to_user_id === toUserId && p.status === 'approved'
+        )
+        .reduce((sum, p) => sum + Number(p.amount), 0) * 100
+    ) / 100;
+
+  const getAwaitingSplitsAmountToUser = (toUserId: string) =>
+    Math.round(
+      unsettledExpenses
+        .filter((e) => e.paid_by === toUserId)
+        .flatMap((e) => e.splits.filter((s) => s.user_id === currentUserId && s.status === 'paid'))
+        .reduce((sum, s) => sum + getSplitRemainingAmount(s), 0) * 100
+    ) / 100;
+
+  const getRemainingPayableToUser = (toUserId: string, netDebt: number) => {
+    const pendingPartials = getPendingPartialsBetween(currentUserId, toUserId);
+    const pendingPartialTotal = pendingPartials.reduce((sum, p) => sum + Number(p.amount), 0);
+    const paidSplitsAwaiting = getAwaitingSplitsAmountToUser(toUserId);
+    return Math.max(0, Math.round((netDebt - pendingPartialTotal - paidSplitsAwaiting) * 100) / 100);
+  };
+
+  const handleApprovePartialPayment = async (payment: PartialPayment) => {
+    setLoadingPartialId(payment.id);
+    try {
+      const result = await approvePartialPayment(payment.id);
+      if (result.success) {
+        toast({
+          title: 'Partial payment approved',
+          description: `Approved ${formatCurrency(payment.amount)} from ${getUserName(payment.from_user_id)}.`,
+        });
+        router.refresh();
+      } else {
+        toast({
+          title: 'Error',
+          description: result.message || 'Failed to approve partial payment',
+          variant: 'destructive',
+        });
+      }
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'An unexpected error occurred',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoadingPartialId(null);
+    }
+  };
+
+  const handleRejectPartialPayment = async (payment: PartialPayment) => {
+    setLoadingPartialId(payment.id);
+    try {
+      const result = await rejectPartialPayment(payment.id);
+      if (result.success) {
+        toast({
+          title: 'Partial payment rejected',
+          description: `Rejected ${formatCurrency(payment.amount)} from ${getUserName(payment.from_user_id)}.`,
+        });
+        router.refresh();
+      } else {
+        toast({
+          title: 'Error',
+          description: result.message || 'Failed to reject partial payment',
+          variant: 'destructive',
+        });
+      }
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'An unexpected error occurred',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoadingPartialId(null);
+    }
+  };
+
+  const handleCancelPartialPayment = async (payment: PartialPayment) => {
+    setLoadingPartialId(payment.id);
+    try {
+      const result = await cancelPartialPayment(payment.id);
+      if (result.success) {
+        toast({
+          title: 'Payment cancelled',
+          description: `Cancelled awaiting partial payment of ${formatCurrency(payment.amount)}.`,
+        });
+        router.refresh();
+      } else {
+        toast({
+          title: 'Error',
+          description: result.message || 'Failed to cancel partial payment',
+          variant: 'destructive',
+        });
+      }
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'An unexpected error occurred',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoadingPartialId(null);
     }
   };
 
@@ -437,12 +570,22 @@ export function GroupDetailClient({
                 {myDebts.map((debt) => {
                   const status = getMyDebtStatusWithUser(debt.toUserId);
                   const recipient = group.members.find((m) => m.user_id === debt.toUserId)?.user;
+                  const pendingPartials = getPendingPartialsBetween(currentUserId, debt.toUserId);
+                  const pendingPartialTotal = Math.round(
+                    pendingPartials.reduce((sum, p) => sum + Number(p.amount), 0) * 100
+                  ) / 100;
+                  const approvedPartialTotal = getApprovedPartialsTotalBetween(currentUserId, debt.toUserId);
+                  const remainingPayable = getRemainingPayableToUser(debt.toUserId, debt.amount);
+                  const isFullyAwaiting = remainingPayable <= 0.005;
+                  const canPay = status === 'pending' && !isFullyAwaiting;
+                  const displayStatus = isFullyAwaiting ? 'paid' : status;
+
                   return (
                     <div
                       key={`${debt.fromUserId}-${debt.toUserId}`}
                       className="p-3.5 rounded-sm bg-surface-container-low border border-outline-variant flex flex-col gap-3"
                     >
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <Avatar className="w-9 h-9 shrink-0">
                             <AvatarImage src={recipient?.avatar_url ?? undefined} />
@@ -454,54 +597,127 @@ export function GroupDetailClient({
                             <p className="text-[15px] font-semibold text-on-surface truncate">
                               {getUserName(debt.toUserId)}
                             </p>
-                            {status && <div className="mt-0.5">{getStatusBadge(status)}</div>}
+                            <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              {isFullyAwaiting && pendingPartialTotal > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPartialPayTarget({
+                                      toUserId: debt.toUserId,
+                                      totalOwed: debt.amount,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-warning-container text-on-warning-container hover:opacity-85 transition-opacity"
+                                  title="View or manage awaiting partial payment"
+                                >
+                                  <Clock className="w-3 h-3" />
+                                  <span>Awaiting approval</span>
+                                </button>
+                              ) : (
+                                displayStatus && getStatusBadge(displayStatus)
+                              )}
+                              {pendingPartialTotal > 0 && !isFullyAwaiting && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPartialPayTarget({
+                                      toUserId: debt.toUserId,
+                                      totalOwed: debt.amount,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-warning-container text-on-warning-container hover:opacity-85 transition-opacity tabular-nums"
+                                  title="View or manage awaiting partial payment"
+                                >
+                                  <Clock className="w-3 h-3" />
+                                  <span className="font-mono">{formatCurrency(pendingPartialTotal)}</span>
+                                  <span>awaiting</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
-                        <p className="font-mono text-[15px] font-semibold text-error tabular-nums shrink-0">
-                          {formatCurrency(debt.amount)}
-                        </p>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono text-[15px] font-semibold text-error tabular-nums">
+                            {formatCurrency(debt.amount)}
+                          </p>
+                          {pendingPartialTotal > 0 && !isFullyAwaiting ? (
+                            <p className="font-mono text-[11px] text-on-surface-variant tabular-nums mt-0.5">
+                              {formatCurrency(remainingPayable)} left
+                            </p>
+                          ) : approvedPartialTotal > 0 ? (
+                            <p className="font-mono text-[11px] text-secondary tabular-nums mt-0.5">
+                              {formatCurrency(approvedPartialTotal)} paid
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
 
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-outline-variant">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openBreakdownModal(debt.toUserId, 'owe', debt.amount)}
-                          className="h-8 px-3 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container text-xs gap-1.5"
-                          title="View expense breakdown"
-                        >
-                          <ListOrdered className="w-3.5 h-3.5" />
-                          <span>Breakdown</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setQrDialogData({
-                              payerName: recipient?.name ?? getUserName(debt.toUserId),
-                              payerAvatarUrl: recipient?.avatar_url ?? null,
-                              bankQr: recipient?.bank_qr,
-                              isCurrentUser: false,
-                              amount: debt.amount,
-                            });
-                          }}
-                          className="h-8 w-8 p-0 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container"
-                          title="Show Bank QR"
-                          aria-label={`Show ${getUserName(debt.toUserId)} payment QR code`}
-                        >
-                          <QrCode className={cn('w-4 h-4', recipient?.bank_qr ? 'text-secondary' : 'text-on-surface-variant')} />
-                        </Button>
-                        {status === 'pending' && (
+                      <div className="flex items-center justify-between flex-wrap gap-2 pt-2.5 border-t border-outline-variant">
+                        <div className="flex items-center gap-1.5">
                           <Button
-                            onClick={() => handleMarkAsPaidForUser(debt.toUserId)}
-                            disabled={loadingDebtUsers.has(debt.toUserId)}
-                            className="h-8 px-3.5 rounded-sm bg-primary text-on-primary hover:opacity-90 disabled:opacity-50 text-xs"
+                            type="button"
+                            variant="outline"
                             size="sm"
+                            onClick={() => openBreakdownModal(debt.toUserId, 'owe', debt.amount)}
+                            className="h-8 px-2.5 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container text-xs gap-1.5"
+                            title="View expense breakdown"
                           >
-                            {loadingDebtUsers.has(debt.toUserId) ? '...' : 'Mark Paid'}
+                            <ListOrdered className="w-3.5 h-3.5" />
+                            <span>Breakdown</span>
                           </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setQrDialogData({
+                                payerName: recipient?.name ?? getUserName(debt.toUserId),
+                                payerAvatarUrl: recipient?.avatar_url ?? null,
+                                bankQr: recipient?.bank_qr,
+                                isCurrentUser: false,
+                                amount: remainingPayable > 0.005 ? remainingPayable : debt.amount,
+                              });
+                            }}
+                            className="h-8 w-8 p-0 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container"
+                            title="Show Bank QR"
+                            aria-label={`Show ${getUserName(debt.toUserId)} payment QR code`}
+                          >
+                            <QrCode className={cn('w-4 h-4', recipient?.bank_qr ? 'text-secondary' : 'text-on-surface-variant')} />
+                          </Button>
+                        </div>
+
+                        {canPay && (
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setPartialPayTarget({
+                                  toUserId: debt.toUserId,
+                                  totalOwed: debt.amount,
+                                })
+                              }
+                              className="h-8 px-2.5 rounded-sm border-primary/40 bg-primary-container/50 text-on-primary-container hover:bg-primary-container text-xs gap-1.5 font-medium"
+                              title="Pay a partial amount from the total"
+                            >
+                              <Coins className="w-3.5 h-3.5" />
+                              <span>Pay Part</span>
+                            </Button>
+                            <Button
+                              onClick={() => handleMarkAsPaidForUser(debt.toUserId)}
+                              disabled={loadingDebtUsers.has(debt.toUserId)}
+                              className="h-8 px-3 rounded-sm bg-primary text-on-primary hover:opacity-90 disabled:opacity-50 text-xs"
+                              size="sm"
+                              title={
+                                pendingPartialTotal > 0
+                                  ? `Mark remaining ${formatCurrency(remainingPayable)} as paid`
+                                  : 'Mark full balance as paid'
+                              }
+                            >
+                              {loadingDebtUsers.has(debt.toUserId) ? '...' : 'Mark Paid'}
+                            </Button>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -525,59 +741,126 @@ export function GroupDetailClient({
               <div className="divide-y divide-outline-variant">
                 {owedToMe.map((debt) => {
                   const status = getOwedToMeStatusFromUser(debt.fromUserId);
+                  const pendingPartialsFrom = getPendingPartialsBetween(debt.fromUserId, currentUserId);
                   const shouldShowApprove = status === 'paid';
                   const debtor = group.members.find((m) => m.user_id === debt.fromUserId)?.user;
                   return (
                     <div
                       key={`${debt.fromUserId}-${debt.toUserId}`}
-                      className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                      className="py-3 first:pt-0 last:pb-0 space-y-2.5"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Avatar className="w-8 h-8 shrink-0">
-                          <AvatarImage src={debtor?.avatar_url ?? undefined} />
-                          <AvatarFallback className="text-xs bg-secondary-container text-on-secondary-container font-medium">
-                            {getUserName(debt.fromUserId)[0]}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="text-sm text-on-surface truncate">
-                            {getUserName(debt.fromUserId)}
-                          </p>
-                          <div className="mt-0.5">
-                            {status ? (
-                              getStatusBadge(status)
-                            ) : (
-                              <span className="text-xs text-on-surface-variant">Pending</span>
-                            )}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Avatar className="w-8 h-8 shrink-0">
+                            <AvatarImage src={debtor?.avatar_url ?? undefined} />
+                            <AvatarFallback className="text-xs bg-secondary-container text-on-secondary-container font-medium">
+                              {getUserName(debt.fromUserId)[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-on-surface truncate">
+                              {getUserName(debt.fromUserId)}
+                            </p>
+                            <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              {pendingPartialsFrom.length > 0 && status === 'pending' ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning-container text-on-warning-container">
+                                  Partial awaiting
+                                </span>
+                              ) : status ? (
+                                getStatusBadge(status)
+                              ) : (
+                                <span className="text-xs text-on-surface-variant">Pending</span>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                        <span className="font-mono text-[15px] font-semibold text-secondary tabular-nums">
-                          {formatCurrency(debt.amount)}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openBreakdownModal(debt.fromUserId, 'owed', debt.amount)}
-                          className="h-8 px-2.5 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container-low text-xs gap-1"
-                          title="View expense breakdown"
-                        >
-                          <ListOrdered className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Breakdown</span>
-                        </Button>
-                        {shouldShowApprove && (
+                        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                          <span className="font-mono text-[15px] font-semibold text-secondary tabular-nums">
+                            {formatCurrency(debt.amount)}
+                          </span>
                           <Button
-                            onClick={() => handleApprovePaymentsFromUser(debt.fromUserId)}
-                            disabled={loadingOwedUsers.has(debt.fromUserId)}
-                            className="h-8 px-3 rounded-sm bg-secondary text-on-secondary hover:opacity-90 text-xs"
+                            type="button"
+                            variant="outline"
                             size="sm"
+                            onClick={() => openBreakdownModal(debt.fromUserId, 'owed', debt.amount)}
+                            className="h-8 px-2.5 rounded-sm bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container-low text-xs gap-1"
+                            title="View expense breakdown"
                           >
-                            {loadingOwedUsers.has(debt.fromUserId) ? '...' : 'Approve'}
+                            <ListOrdered className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Breakdown</span>
                           </Button>
-                        )}
+                          {shouldShowApprove && (
+                            <Button
+                              onClick={() => handleApprovePaymentsFromUser(debt.fromUserId)}
+                              disabled={loadingOwedUsers.has(debt.fromUserId)}
+                              className="h-8 px-3 rounded-sm bg-secondary text-on-secondary hover:opacity-90 text-xs"
+                              size="sm"
+                            >
+                              {loadingOwedUsers.has(debt.fromUserId) ? '...' : 'Approve'}
+                            </Button>
+                          )}
+                        </div>
                       </div>
+
+                      {pendingPartialsFrom.length > 0 && (
+                        <div className="space-y-1.5 pl-11">
+                          {pendingPartialsFrom.map((payment) => (
+                            <div
+                              key={payment.id}
+                              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm bg-warning-container/45 border border-outline-variant"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-xs">
+                                  <Coins className="w-3.5 h-3.5 text-warning shrink-0" />
+                                  <span className="font-mono font-semibold text-on-surface tabular-nums">
+                                    {formatCurrency(payment.amount)}
+                                  </span>
+                                  <span className="text-on-surface-variant text-[11px]">
+                                    partial · {format(new Date(payment.created_at), 'MMM d')}
+                                  </span>
+                                </div>
+                                {payment.note && (
+                                  <p className="text-[11px] text-on-surface-variant truncate mt-0.5 pl-5">
+                                    {payment.note}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={loadingPartialId === payment.id}
+                                  onClick={() => handleApprovePartialPayment(payment)}
+                                  className="h-7 px-2.5 rounded-sm bg-secondary text-on-secondary hover:opacity-90 text-xs gap-1"
+                                  title="Approve partial payment"
+                                >
+                                  {loadingPartialId === payment.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <Check className="w-3 h-3" />
+                                      <span>Approve</span>
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={loadingPartialId === payment.id}
+                                  onClick={() => handleRejectPartialPayment(payment)}
+                                  className="h-7 w-7 p-0 rounded-sm bg-surface-container-lowest border-outline-variant text-error hover:bg-error-container/60"
+                                  title="Reject partial payment"
+                                  aria-label="Reject partial payment"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -783,7 +1066,7 @@ export function GroupDetailClient({
                                   ? 'Settled'
                                   : mySplit.status === 'paid'
                                     ? 'Awaiting approval'
-                                    : `you owe ${formatCurrency(Number(mySplit.amount_owed))}`}
+                                    : `you owe ${formatCurrency(getSplitRemainingAmount(mySplit))}`}
                               </span>
                             ) : (
                               <>
@@ -825,7 +1108,7 @@ export function GroupDetailClient({
                               expenseTitle: expense.title,
                               amount:
                                 mySplit && !iAmPayer && mySplit.status === 'pending'
-                                  ? Number(mySplit.amount_owed)
+                                  ? getSplitRemainingAmount(mySplit)
                                   : undefined,
                             })
                           }
@@ -1126,6 +1409,8 @@ export function GroupDetailClient({
               expense: GroupUnsettledExpense;
               kind: 'you_owe' | 'owed_to_you';
               amount: number;
+              originalAmount: number;
+              amountPaid: number;
               status: 'pending' | 'paid' | 'approved';
             };
 
@@ -1135,10 +1420,16 @@ export function GroupDetailClient({
                 if (exp.paid_by === breakdownTarget.userId) {
                   const mySplit = exp.splits.find((s) => s.user_id === currentUserId);
                   if (mySplit && Number(mySplit.amount_owed) > 0) {
+                    const remaining =
+                      mySplit.status === 'approved'
+                        ? Number(mySplit.amount_owed)
+                        : getSplitRemainingAmount(mySplit);
                     items.push({
                       expense: exp,
                       kind: 'you_owe',
-                      amount: Number(mySplit.amount_owed),
+                      amount: remaining,
+                      originalAmount: Number(mySplit.amount_owed),
+                      amountPaid: Number(mySplit.amount_paid ?? 0),
                       status: mySplit.status,
                     });
                   }
@@ -1147,10 +1438,16 @@ export function GroupDetailClient({
                     (s) => s.user_id === breakdownTarget.userId
                   );
                   if (theirSplit && Number(theirSplit.amount_owed) > 0) {
+                    const remaining =
+                      theirSplit.status === 'approved'
+                        ? Number(theirSplit.amount_owed)
+                        : getSplitRemainingAmount(theirSplit);
                     items.push({
                       expense: exp,
                       kind: 'owed_to_you',
-                      amount: Number(theirSplit.amount_owed),
+                      amount: remaining,
+                      originalAmount: Number(theirSplit.amount_owed),
+                      amountPaid: Number(theirSplit.amount_paid ?? 0),
                       status: theirSplit.status,
                     });
                   }
@@ -1160,7 +1457,7 @@ export function GroupDetailClient({
             };
 
             const unsettledItems = collectItems(unsettledExpenses).filter(
-              (i) => i.status !== 'approved'
+              (i) => i.status !== 'approved' && i.amount > 0.001
             );
             const settledItems = collectItems(settledBreakdownItems);
             const visibleItems = showSettledInBreakdown
@@ -1173,6 +1470,16 @@ export function GroupDetailClient({
             const totalOwedToYou = unsettledItems
               .filter((i) => i.kind === 'owed_to_you')
               .reduce((sum, i) => sum + i.amount, 0);
+
+            const pairwisePartials = partialPayments.filter(
+              (p) =>
+                (p.from_user_id === currentUserId && p.to_user_id === breakdownTarget.userId) ||
+                (p.from_user_id === breakdownTarget.userId && p.to_user_id === currentUserId)
+            );
+            const breakdownRemainingPayable =
+              breakdownTarget.direction === 'owe'
+                ? getRemainingPayableToUser(breakdownTarget.userId, breakdownTarget.netAmount)
+                : 0;
 
             return (
               <>
@@ -1217,6 +1524,14 @@ export function GroupDetailClient({
                                   ? `${targetName.split(' ')[0]} paid ${formatCurrency(item.expense.total_amount)}`
                                   : `You paid ${formatCurrency(item.expense.total_amount)}`}
                               </span>
+                              {item.status !== 'approved' && item.amountPaid > 0.005 && (
+                                <>
+                                  <span>·</span>
+                                  <span className="text-secondary font-mono">
+                                    {formatCurrency(item.amountPaid)} of {formatCurrency(item.originalAmount)} paid
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -1239,6 +1554,105 @@ export function GroupDetailClient({
                         </Link>
                       );
                     })
+                  )}
+
+                  {pairwisePartials.length > 0 && (
+                    <div className="pt-2 space-y-1.5">
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-on-surface-variant px-0.5">
+                        Partial Payments
+                      </p>
+                      {pairwisePartials.slice(0, 10).map((p) => {
+                        const iPaid = p.from_user_id === currentUserId;
+                        const canApproveThis = !iPaid && p.status === 'paid';
+                        const canCancelThis = iPaid && p.status === 'paid';
+                        return (
+                          <div
+                            key={p.id}
+                            className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-sm border border-outline-variant bg-surface-container-low/70 text-xs"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Coins className="w-3.5 h-3.5 text-primary shrink-0" />
+                                <span className="font-medium text-on-surface">
+                                  {iPaid ? 'You paid' : `${targetName.split(' ')[0]} paid`}
+                                </span>
+                                <span className="font-mono font-semibold text-on-surface tabular-nums">
+                                  {formatCurrency(p.amount)}
+                                </span>
+                                <span className="font-mono text-[11px] text-on-surface-variant">
+                                  · {format(new Date(p.created_at), 'MMM d')}
+                                </span>
+                              </div>
+                              {p.note && (
+                                <p className="text-[11px] text-on-surface-variant truncate mt-0.5 pl-5">
+                                  {p.note}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {p.status === 'approved' && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-secondary-container text-on-secondary-container">
+                                  Approved
+                                </span>
+                              )}
+                              {p.status === 'rejected' && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-error-container text-on-error-container">
+                                  Rejected
+                                </span>
+                              )}
+                              {p.status === 'paid' && !canApproveThis && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-warning-container text-on-warning-container">
+                                  Awaiting
+                                </span>
+                              )}
+                              {canCancelThis && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={loadingPartialId === p.id}
+                                  onClick={() => handleCancelPartialPayment(p)}
+                                  className="h-6 px-1.5 text-[11px] text-error hover:bg-error-container/60"
+                                  title="Cancel awaiting payment"
+                                >
+                                  {loadingPartialId === p.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <X className="w-3 h-3" />
+                                  )}
+                                </Button>
+                              )}
+                              {canApproveThis && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={loadingPartialId === p.id}
+                                    onClick={() => handleApprovePartialPayment(p)}
+                                    className="h-6 px-2 text-[11px] rounded-sm bg-secondary text-on-secondary hover:opacity-90 gap-1"
+                                  >
+                                    <Check className="w-3 h-3" />
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={loadingPartialId === p.id}
+                                    onClick={() => handleRejectPartialPayment(p)}
+                                    className="h-6 w-6 p-0 rounded-sm bg-surface-container-lowest border-outline-variant text-error hover:bg-error-container/60"
+                                    title="Reject partial payment"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
 
@@ -1301,7 +1715,7 @@ export function GroupDetailClient({
                   </div>
 
                   {breakdownTarget.direction === 'owe' && (
-                    <div className="pt-2 flex justify-end">
+                    <div className="pt-2 flex items-center justify-end gap-2">
                       <Button
                         type="button"
                         variant="outline"
@@ -1314,13 +1728,32 @@ export function GroupDetailClient({
                             payerAvatarUrl: targetUser?.avatar_url ?? null,
                             bankQr: targetUser?.bank_qr,
                             isCurrentUser: false,
-                            amount: breakdownTarget.netAmount,
+                            amount:
+                              breakdownRemainingPayable > 0.005
+                                ? breakdownRemainingPayable
+                                : breakdownTarget.netAmount,
                           });
                         }}
                       >
                         <QrCode className="w-3.5 h-3.5" />
                         Show {targetName.split(' ')[0]}&apos;s QR
                       </Button>
+                      {breakdownRemainingPayable > 0.005 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="text-xs gap-1.5 rounded-sm bg-primary text-on-primary hover:opacity-90"
+                          onClick={() => {
+                            const toUserId = breakdownTarget.userId;
+                            const totalOwed = breakdownTarget.netAmount;
+                            setBreakdownTarget(null);
+                            setPartialPayTarget({ toUserId, totalOwed });
+                          }}
+                        >
+                          <Coins className="w-3.5 h-3.5" />
+                          Pay Part
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1329,6 +1762,56 @@ export function GroupDetailClient({
           })()}
         </DialogContent>
       </Dialog>
+
+      {/* Partial Payment Dialog */}
+      {partialPayTarget && (() => {
+        const liveDebt = myDebts.find((d) => d.toUserId === partialPayTarget.toUserId);
+        const totalOwed = liveDebt?.amount ?? partialPayTarget.totalOwed;
+        const recipient = group.members.find(
+          (m) => m.user_id === partialPayTarget.toUserId
+        )?.user;
+        const recipientName = recipient?.name ?? getUserName(partialPayTarget.toUserId);
+        const pendingPayments = getPendingPartialsBetween(
+          currentUserId,
+          partialPayTarget.toUserId
+        );
+        const pendingPartialTotal =
+          Math.round(
+            pendingPayments.reduce((sum, p) => sum + Number(p.amount), 0) * 100
+          ) / 100;
+        const awaitingSplits = getAwaitingSplitsAmountToUser(partialPayTarget.toUserId);
+        const awaitingAmount =
+          Math.round((pendingPartialTotal + awaitingSplits) * 100) / 100;
+        const remainingPayable = getRemainingPayableToUser(
+          partialPayTarget.toUserId,
+          totalOwed
+        );
+
+        return (
+          <PartialPaymentModal
+            open={Boolean(partialPayTarget)}
+            onOpenChange={(open) => !open && setPartialPayTarget(null)}
+            groupId={group.id}
+            recipient={recipient}
+            recipientName={recipientName}
+            toUserId={partialPayTarget.toUserId}
+            totalOwed={totalOwed}
+            awaitingAmount={awaitingAmount}
+            remainingPayable={remainingPayable}
+            pendingPayments={pendingPayments}
+            onShowQr={(qrAmount) => {
+              setQrDialogData({
+                payerName: recipientName,
+                payerAvatarUrl: recipient?.avatar_url ?? null,
+                bankQr: recipient?.bank_qr,
+                isCurrentUser: false,
+                amount: qrAmount,
+              });
+            }}
+            onSuccess={() => router.refresh()}
+          />
+        );
+      })()}
     </div>
   );
 }

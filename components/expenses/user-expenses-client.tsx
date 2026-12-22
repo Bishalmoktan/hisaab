@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import type { UserMonthlyExpense } from '@/lib/types';
-import { formatCurrency } from '@/lib/services/balances';
+import { formatCurrency, getSplitRemainingAmount } from '@/lib/services/balances';
 import { getUserMonthlyExpenses, markSplitAsPaid } from '@/lib/services/expenses';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -180,11 +180,11 @@ export function UserExpensesClient({
         totalPaidUpfront += Number(exp.total_amount);
         for (const s of exp.splits) {
           if (s.user_id !== currentUserId && s.status !== 'approved') {
-            owedToMe += Number(s.amount_owed);
+            owedToMe += getSplitRemainingAmount(s);
           }
         }
       } else if (mySplit && mySplit.status === 'pending') {
-        pendingToPay += Number(mySplit.amount_owed);
+        pendingToPay += getSplitRemainingAmount(mySplit);
       }
     }
 

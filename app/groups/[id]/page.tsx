@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getGroupById } from '@/lib/services/groups';
 import {
   getGroupExpensesPaginated,
+  getGroupPartialPayments,
   getGroupUnsettledSummary,
 } from '@/lib/services/expenses';
 import { calculateUserBalances, calculatePairwiseDebts } from '@/lib/services/balances';
@@ -13,10 +14,11 @@ export default async function GroupPage({ params }: { params: { id: string } }) 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const [group, initialExpensesPage, unsettledExpenses] = await Promise.all([
+  const [group, initialExpensesPage, unsettledExpenses, partialPayments] = await Promise.all([
     getGroupById(params.id),
     getGroupExpensesPaginated(params.id, { page: 1, pageSize: 20 }),
     getGroupUnsettledSummary(params.id),
+    getGroupPartialPayments(params.id),
   ]);
 
   if (!group) notFound();
@@ -33,6 +35,7 @@ export default async function GroupPage({ params }: { params: { id: string } }) 
       group={group}
       initialExpensesPage={initialExpensesPage}
       unsettledExpenses={unsettledExpenses}
+      partialPayments={partialPayments}
       balances={balances}
       pairwiseDebts={pairwiseDebts}
       currentUserId={user.id}

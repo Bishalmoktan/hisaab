@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 type TableName =
   | 'expenses'
   | 'expense_splits'
+  | 'partial_payments'
   | 'group_members'
   | 'game_tables'
   | 'game_players'

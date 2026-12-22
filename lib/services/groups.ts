@@ -1,6 +1,10 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  ensureUserProfile,
+  getSafeActionError,
+} from "@/lib/supabase/user-profile";
 import type { Group, GroupInvite, GroupWithMembers } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 
@@ -84,7 +88,15 @@ export async function createGroup(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return { success: false, message: "Not authenticated" };
+    return { success: false, message: "Please sign in to create a group." };
+  }
+
+  const profile = await ensureUserProfile(supabase, user);
+  if (!profile) {
+    return {
+      success: false,
+      message: "Unable to create group right now. Please try again shortly.",
+    };
   }
 
   const { data: group, error: groupError } = await supabase
@@ -98,7 +110,14 @@ export async function createGroup(
     .single();
 
   if (groupError || !group) {
-    return { success: false, message: groupError?.message ?? "Failed to create group" };
+    return {
+      success: false,
+      message: getSafeActionError(
+        groupError,
+        "Could not create the group. Please try again.",
+        "createGroup:insert",
+      ),
+    };
   }
 
   const { error: memberError } = await supabase
@@ -106,7 +125,14 @@ export async function createGroup(
     .insert({ group_id: group.id, user_id: user.id, role: "admin" });
 
   if (memberError) {
-    return { success: false, message: "Failed to add creator as admin" };
+    return {
+      success: false,
+      message: getSafeActionError(
+        memberError,
+        "Group was created, but we couldn't add you as admin. Please try again.",
+        "createGroup:addAdmin",
+      ),
+    };
   }
 
   revalidatePath("/dashboard");
@@ -138,7 +164,14 @@ export async function inviteMemberByEmail(groupId: string, email: string) {
       .insert({ group_id: groupId, user_id: userId, role: "member" });
 
     if (error && !error.message.includes("duplicate")) {
-      return { success: false, message: error.message };
+      return {
+        success: false,
+        message: getSafeActionError(
+          error,
+          "Could not add member to the group. Please try again.",
+          "inviteMemberByEmail:addMember",
+        ),
+      };
     }
     revalidatePath(`/groups/${groupId}`);
     return { success: true, type: "added" as const };
@@ -165,7 +198,11 @@ export async function inviteMemberByEmail(groupId: string, email: string) {
 
     return {
       success: false,
-      message: inviteError.message,
+      message: getSafeActionError(
+        inviteError,
+        "Could not send the invite. Please try again.",
+        "inviteMemberByEmail:createInvite",
+      ),
     };
   }
 
@@ -204,7 +241,14 @@ export async function removeMember(
     .eq("user_id", userId);
 
   if (error) {
-    return { success: false, message: error.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not remove member from the group. Please try again.",
+        "removeMember",
+      ),
+    };
   }
   revalidatePath(`/groups/${groupId}`);
   return { success: true };
@@ -244,12 +288,27 @@ export async function acceptInvite(
     return { success: false, message: "Invite has expired" };
   }
 
+  const profile = await ensureUserProfile(supabase, user);
+  if (!profile) {
+    return {
+      success: false,
+      message: "Unable to join the group right now. Please try again shortly.",
+    };
+  }
+
   const { error: memberError } = await supabase
     .from("group_members")
     .insert({ group_id: invite.group_id, user_id: user.id, role: "member" });
 
   if (memberError && !memberError.message.includes("duplicate")) {
-    return { success: false, message: memberError.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        memberError,
+        "Could not join the group. Please try again.",
+        "acceptInvite:addMember",
+      ),
+    };
   }
 
   await supabase

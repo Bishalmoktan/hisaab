@@ -8,7 +8,7 @@ import type {
   UserNetBalance,
   User,
 } from "@/lib/types";
-import { formatCurrency } from "@/lib/services/balances";
+import { formatCurrency, getSplitRemainingAmount } from "@/lib/services/balances";
 import { Card, CardContent } from "@/components/ui/card";
 import { CreateGroupModal } from "@/components/groups/create-group-modal";
 import {
@@ -354,7 +354,7 @@ export function DashboardClient({
                               ? "Settled"
                               : mySplit.status === "paid"
                                 ? "Awaiting approval"
-                                : `you owe ${formatCurrency(Number(mySplit.amount_owed))}`}
+                                : `you owe ${formatCurrency(getSplitRemainingAmount(mySplit))}`}
                           </span>
                         )}
                       </div>
