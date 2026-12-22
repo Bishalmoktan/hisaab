@@ -35,6 +35,11 @@ export interface Database {
         Insert: Omit<ExpenseSplit, 'id'>;
         Update: Partial<Omit<ExpenseSplit, 'id'>>;
       };
+      partial_payments: {
+        Row: PartialPayment;
+        Insert: Omit<PartialPayment, 'id' | 'created_at' | 'approved_at'>;
+        Update: Partial<Omit<PartialPayment, 'id' | 'created_at'>>;
+      };
       game_tables: {
         Row: import('./game/types').GameTable;
         Insert: Omit<import('./game/types').GameTable, 'id' | 'created_at'>;
@@ -117,8 +122,23 @@ export type ExpenseSplit = {
   expense_id: string;
   user_id: string;
   amount_owed: number;
+  amount_paid?: number;
   status: 'pending' | 'paid' | 'approved';
   paid_at: string | null;
+  approved_at: string | null;
+};
+
+export type PartialPaymentStatus = 'paid' | 'approved' | 'rejected';
+
+export type PartialPayment = {
+  id: string;
+  group_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  amount: number;
+  note: string | null;
+  status: PartialPaymentStatus;
+  created_at: string;
   approved_at: string | null;
 };
 
@@ -177,6 +197,7 @@ export type GroupUnsettledExpense = {
   splits: {
     user_id: string;
     amount_owed: number;
+    amount_paid?: number;
     status: 'pending' | 'paid' | 'approved';
   }[];
 };

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   calculatePairwiseDebts,
   calculateUserBalances,
+  getSplitRemainingAmount,
   simplifyDebts,
 } from '@/lib/services/balances';
 import type { GroupWithMembers, User } from '@/lib/types';
@@ -38,6 +39,7 @@ export interface RawExpenseRow {
     id: string;
     user_id: string;
     amount_owed: number;
+    amount_paid?: number;
     status: SplitStatus;
   }[];
 }
@@ -208,6 +210,7 @@ export function createLedgerService(
           id,
           user_id,
           amount_owed,
+          amount_paid,
           status
         )
       `,
@@ -294,6 +297,7 @@ export function createLedgerService(
           id,
           user_id,
           amount_owed,
+          amount_paid,
           status
         )
       `,
@@ -628,7 +632,7 @@ export function createLedgerService(
         title,
         date,
         paid_by,
-        splits:expense_splits!inner(id, user_id, amount_owed, status)
+        splits:expense_splits!inner(id, user_id, amount_owed, amount_paid, status)
       `,
       )
       .in('group_id', groupIds)
@@ -672,7 +676,7 @@ export function createLedgerService(
             totalAmount: 0,
             splitCount: 0,
           };
-          item.totalAmount += Number(split.amount_owed);
+          item.totalAmount += getSplitRemainingAmount(split);
           item.splitCount += 1;
           toPayMap.set(key, item);
         }
@@ -687,7 +691,7 @@ export function createLedgerService(
             totalAmount: 0,
             splitCount: 0,
           };
-          item.totalAmount += Number(split.amount_owed);
+          item.totalAmount += getSplitRemainingAmount(split);
           item.splitCount += 1;
           toApproveMap.set(key, item);
         }
@@ -775,7 +779,7 @@ export function createLedgerService(
         title,
         date,
         paid_by,
-        splits:expense_splits!inner(id, user_id, amount_owed, status)
+        splits:expense_splits!inner(id, user_id, amount_owed, amount_paid, status)
       `,
       )
       .in('group_id', targetGroupIds)
@@ -823,7 +827,7 @@ export function createLedgerService(
             splitId: s.id,
             title: exp.title,
             date: exp.date,
-            amountOwed: roundCurrency(Number(s.amount_owed)),
+            amountOwed: roundCurrency(getSplitRemainingAmount(s)),
           })),
       );
 
@@ -1045,7 +1049,7 @@ export function createLedgerService(
         title,
         date,
         paid_by,
-        splits:expense_splits!inner(id, user_id, amount_owed, status)
+        splits:expense_splits!inner(id, user_id, amount_owed, amount_paid, status)
       `,
       )
       .in('group_id', targetGroupIds)
@@ -1089,7 +1093,7 @@ export function createLedgerService(
                 splitId: s.id,
                 title: exp.title,
                 date: exp.date,
-                amountOwed: roundCurrency(Number(s.amount_owed)),
+                amountOwed: roundCurrency(getSplitRemainingAmount(s)),
               })),
           );
 

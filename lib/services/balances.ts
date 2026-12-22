@@ -5,9 +5,21 @@ type BalanceExpenseInput = {
   splits: {
     user_id: string;
     amount_owed: number;
+    amount_paid?: number | null;
     status: 'pending' | 'paid' | 'approved';
   }[];
 };
+
+export function getSplitRemainingAmount(split: {
+  amount_owed: number;
+  amount_paid?: number | null;
+  status: 'pending' | 'paid' | 'approved';
+}): number {
+  if (split.status === 'approved') return 0;
+  const owed = Number(split.amount_owed) || 0;
+  const paid = Number(split.amount_paid ?? 0) || 0;
+  return Math.max(0, Math.round((owed - paid) * 100) / 100);
+}
 
 export function calculateUserBalances(
   expenses: BalanceExpenseInput[],
@@ -22,7 +34,8 @@ export function calculateUserBalances(
       if (split.status === 'approved') continue;
       if (split.user_id === expense.paid_by) continue;
 
-      const amount = Number(split.amount_owed);
+      const amount = getSplitRemainingAmount(split);
+      if (amount <= 0.001) continue;
       const payerId = expense.paid_by;
       const debtorId = split.user_id;
 
@@ -78,7 +91,9 @@ export function calculatePairwiseDebts(expenses: BalanceExpenseInput[]): Pairwis
     for (const split of expense.splits) {
       if (split.status === 'approved') continue;
       if (split.user_id === expense.paid_by) continue;
-      add(split.user_id, expense.paid_by, Number(split.amount_owed));
+      const amount = getSplitRemainingAmount(split);
+      if (amount <= 0.001) continue;
+      add(split.user_id, expense.paid_by, amount);
     }
   }
 

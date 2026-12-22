@@ -1,11 +1,16 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  ensureUserProfile,
+  getSafeActionError,
+} from "@/lib/supabase/user-profile";
 import type {
   ExpenseWithDetails,
   GroupExpensesFilter,
   GroupUnsettledExpense,
   PaginatedExpensesResult,
+  PartialPayment,
   SplitInput,
   UserMonthlyExpense,
   UserNetBalance,
@@ -13,6 +18,11 @@ import type {
 } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { sendNotificationToUser } from "../actions/notify";
+import { formatCurrency, getSplitRemainingAmount } from "./balances";
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
 
 const EXPENSE_LITE_SELECT = `
   *,
@@ -202,6 +212,7 @@ export async function getGroupUnsettledSummary(
       splits:expense_splits!inner(
         user_id,
         amount_owed,
+        amount_paid,
         status
       )
     `,
@@ -245,6 +256,7 @@ export async function getPairwiseSettledExpenses(
       splits:expense_splits!inner(
         user_id,
         amount_owed,
+        amount_paid,
         status
       )
     `,
@@ -354,6 +366,7 @@ export async function getMyDashboardBalance(
       splits:expense_splits!inner(
         user_id,
         amount_owed,
+        amount_paid,
         status
       )
     `,
@@ -368,11 +381,17 @@ export async function getMyDashboardBalance(
 
   for (const exp of data as {
     paid_by: string;
-    splits: { user_id: string; amount_owed: number; status: string }[];
+    splits: {
+      user_id: string;
+      amount_owed: number;
+      amount_paid?: number;
+      status: "pending" | "paid" | "approved";
+    }[];
   }[]) {
     for (const split of exp.splits) {
       if (split.status === "approved" || split.user_id === exp.paid_by) continue;
-      const amt = Number(split.amount_owed);
+      const amt = getSplitRemainingAmount(split);
+      if (amt <= 0.001) continue;
       if (split.user_id === user.id) {
         totalOwed += amt;
       } else if (exp.paid_by === user.id) {
@@ -423,6 +442,8 @@ export async function createExpense(
     return { success: false, message: "Amounts must be >= 0" };
   }
 
+  await ensureUserProfile(supabase, user);
+
   const { data: expense, error: expenseError } = await supabase
     .from("expenses")
     .insert({
@@ -439,7 +460,11 @@ export async function createExpense(
   if (expenseError || !expense) {
     return {
       success: false,
-      message: expenseError?.message ?? "Failed to create expense",
+      message: getSafeActionError(
+        expenseError,
+        "Could not create expense. Please try again.",
+        "createExpense:insert",
+      ),
     };
   }
 
@@ -448,6 +473,7 @@ export async function createExpense(
       expense_id: expense.id,
       user_id: s.userId,
       amount_owed: s.amountOwed,
+      amount_paid: s.userId === user.id ? s.amountOwed : 0,
       status:
         s.userId === user.id ? ("approved" as const) : ("pending" as const),
     })),
@@ -455,7 +481,14 @@ export async function createExpense(
 
   if (splitsError) {
     await supabase.from("expenses").delete().eq("id", expense.id);
-    return { success: false, message: splitsError.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        splitsError,
+        "Could not save expense splits. Please try again.",
+        "createExpense:splits",
+      ),
+    };
   }
 
   revalidatePath(`/groups/${groupId}`);
@@ -496,7 +529,14 @@ export async function markSplitAsPaid(
     .eq("status", "pending");
 
   if (error) {
-    return { success: false, message: error.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not mark split as paid. Please try again.",
+        "markSplitAsPaid",
+      ),
+    };
   }
 
   const { data: expense } = await supabase
@@ -561,23 +601,47 @@ export async function approveSplit(
     };
   }
 
+  const { data: existingSplit } = await supabase
+    .from("expense_splits")
+    .select("user_id, amount_owed, amount_paid, status")
+    .eq("id", splitId)
+    .eq("status", "paid")
+    .maybeSingle();
+
+  if (!existingSplit) {
+    return { success: false, message: "No awaiting payment found for this split" };
+  }
+
+  const remainingSettled = getSplitRemainingAmount(existingSplit);
+
   const { data: updatedSplit, error } = await supabase
     .from("expense_splits")
-    .update({ status: "approved", approved_at: new Date().toISOString() })
+    .update({
+      status: "approved",
+      amount_paid: Number(existingSplit.amount_owed),
+      approved_at: new Date().toISOString(),
+    })
     .eq("id", splitId)
     .eq("status", "paid")
     .select("user_id, amount_owed")
     .maybeSingle();
 
   if (error) {
-    return { success: false, message: error.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not approve payment. Please try again.",
+        "approveSplit",
+      ),
+    };
   }
 
   if (updatedSplit) {
     try {
       await sendNotificationToUser(updatedSplit.user_id, {
         title: "Payment Approved",
-        body: `Your payment of Rs.${updatedSplit.amount_owed} for "${expense.title}" has been approved ✅`,
+        body: `Your payment of ${formatCurrency(remainingSettled)} for "${expense.title}" has been approved ✅`,
         url: `/expenses/${expenseId}`,
       });
     } catch (err) {
@@ -619,18 +683,30 @@ export async function rejectSplit(
     .update({ status: "pending", paid_at: null })
     .eq("id", splitId)
     .eq("status", "paid")
-    .select("user_id, amount_owed")
+    .select("user_id, amount_owed, amount_paid")
     .maybeSingle();
 
   if (error) {
-    return { success: false, message: error.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not reject payment. Please try again.",
+        "rejectSplit",
+      ),
+    };
   }
 
   if (rejectedSplit) {
+    const remainingAmount = getSplitRemainingAmount({
+      amount_owed: Number(rejectedSplit.amount_owed),
+      amount_paid: Number(rejectedSplit.amount_paid ?? 0),
+      status: "pending",
+    });
     try {
       await sendNotificationToUser(rejectedSplit.user_id, {
         title: "Payment Rejected",
-        body: `Your payment of Rs.${rejectedSplit.amount_owed} for "${expense.title}" has been rejected ❌`,
+        body: `Your payment of ${formatCurrency(remainingAmount)} for "${expense.title}" has been rejected ❌`,
         url: `/expenses/${expenseId}`,
       });
     } catch (err) {
@@ -654,7 +730,14 @@ export async function deleteExpense(
     .delete()
     .eq("id", expenseId);
   if (error) {
-    return { success: false, message: error.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not delete expense. Please try again.",
+        "deleteExpense",
+      ),
+    };
   }
 
   revalidatePath(`/groups/${groupId}`);
@@ -672,6 +755,51 @@ export async function markDebtAsPaidForUser(
   } = await supabase.auth.getUser();
   if (!user) {
     return { success: false, message: "Not authenticated" };
+  }
+
+  // Check if there are awaiting-approval partial payments from current user to toUserId
+  const { data: pendingPartials } = await supabase
+    .from("partial_payments")
+    .select("id, amount")
+    .eq("group_id", groupId)
+    .eq("from_user_id", user.id)
+    .eq("to_user_id", toUserId)
+    .eq("status", "paid");
+
+  const pendingPartialTotal = roundCurrency(
+    ((pendingPartials as { id: string; amount: number }[]) ?? []).reduce(
+      (sum, p) => sum + Number(p.amount),
+      0,
+    ),
+  );
+
+  // If partial payments are already awaiting approval, settle the exact remaining balance
+  // via a final partial payment so we never double-count splits + partial payments.
+  if (pendingPartialTotal > 0.005) {
+    const remaining = await getPairwiseRemainingPayable(
+      supabase,
+      groupId,
+      user.id,
+      toUserId,
+    );
+    if (remaining <= 0.005) {
+      return {
+        success: false,
+        message: "Your full balance is already awaiting approval",
+      };
+    }
+
+    const res = await createPartialPayment(
+      groupId,
+      toUserId,
+      remaining,
+      "Remaining balance",
+    );
+    return {
+      success: res.success,
+      message: res.message,
+      count: res.success ? 1 : 0,
+    };
   }
 
   // Get all expenses paid by the toUserId in the group
@@ -694,7 +822,7 @@ export async function markDebtAsPaidForUser(
   // Get all pending splits for the current user in these expenses
   const { data: splits, error: splitsError } = await supabase
     .from("expense_splits")
-    .select("id, expense_id")
+    .select("id, expense_id, amount_owed, amount_paid, status")
     .in("expense_id", expenseIds)
     .eq("user_id", user.id)
     .eq("status", "pending");
@@ -719,7 +847,43 @@ export async function markDebtAsPaidForUser(
     .eq("status", "pending");
 
   if (updateError) {
-    return { success: false, message: updateError.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        updateError,
+        "Could not mark payments as paid. Please try again.",
+        "markDebtAsPaidForUser",
+      ),
+    };
+  }
+
+  const totalMarked = roundCurrency(
+    splits.reduce(
+      (sum, s) =>
+        sum +
+        getSplitRemainingAmount({
+          amount_owed: Number(s.amount_owed),
+          amount_paid: Number(s.amount_paid ?? 0),
+          status: "pending",
+        }),
+      0,
+    ),
+  );
+
+  try {
+    const { data: senderProfile } = await supabase
+      .from("users")
+      .select("name")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    await sendNotificationToUser(toUserId, {
+      title: "Payment Marked as Paid",
+      body: `${senderProfile?.name || user.user_metadata?.name || "Someone"} marked ${formatCurrency(totalMarked)} as paid. Review & approve.`,
+      url: `/groups/${groupId}`,
+    });
+  } catch (err) {
+    console.error("Push notification failed:", err);
   }
 
   revalidatePath(`/groups/${groupId}`);
@@ -752,67 +916,511 @@ export async function approveDebtPaymentsFromUser(
   }
 
   const expenseIds = expenses.map((e) => e.id);
+  let approvedSplitCount = 0;
+  let approvedPartialCount = 0;
 
-  if (expenseIds.length === 0) {
-    return { success: true, count: 0 };
-  }
+  if (expenseIds.length > 0) {
+    // Get all paid splits from the specific user for these expenses
+    const { data: splits, error: splitsError } = await supabase
+      .from("expense_splits")
+      .select("id, user_id, amount_owed, amount_paid, expense_id, status")
+      .in("expense_id", expenseIds)
+      .eq("user_id", fromUserId)
+      .eq("status", "paid");
 
-  // Get all paid splits from the specific user for these expenses
-  const { data: splits, error: splitsError } = await supabase
-    .from("expense_splits")
-    .select("id, user_id, amount_owed, expense_id")
-    .in("expense_id", expenseIds)
-    .eq("user_id", fromUserId)
-    .eq("status", "paid");
+    if (splitsError) {
+      return { success: false, message: "Failed to fetch splits" };
+    }
 
-  if (splitsError || !splits) {
-    return { success: false, message: "Failed to fetch splits" };
-  }
+    if (splits && splits.length > 0) {
+      const nowIso = new Date().toISOString();
+      const updateResults = await Promise.all(
+        splits.map((s) =>
+          supabase
+            .from("expense_splits")
+            .update({
+              status: "approved",
+              amount_paid: Number(s.amount_owed),
+              approved_at: nowIso,
+            })
+            .eq("id", s.id)
+            .eq("user_id", fromUserId)
+            .eq("status", "paid"),
+        ),
+      );
 
-  if (splits.length === 0) {
-    return { success: true, count: 0 };
-  }
-
-  // Mark all as approved
-  const { error: updateError } = await supabase
-    .from("expense_splits")
-    .update({ status: "approved", approved_at: new Date().toISOString() })
-    .in(
-      "id",
-      splits.map((s) => s.id),
-    )
-    .eq("user_id", fromUserId)
-    .eq("status", "paid");
-
-  if (updateError) {
-    return { success: false, message: updateError.message };
-  }
-
-  // Send notification to user whose payments were approved
-  for (const split of splits) {
-    try {
-      const { data: expense } = await supabase
-        .from("expenses")
-        .select("title")
-        .eq("id", split.expense_id)
-        .single();
-
-      if (expense) {
-        await sendNotificationToUser(split.user_id, {
-          title: "Payment Approved",
-          body: `Your payment of Rs.${split.amount_owed} for "${expense.title}" has been approved ✅`,
-          url: `/expenses/${split.expense_id}`,
-        });
+      const firstError = updateResults.find((r) => r.error)?.error;
+      if (firstError) {
+        return {
+          success: false,
+          message: getSafeActionError(
+            firstError,
+            "Could not approve payments. Please try again.",
+            "approveDebtPaymentsFromUser:splits",
+          ),
+        };
       }
+
+      approvedSplitCount = splits.length;
+
+      // Send notification to user whose payments were approved
+      for (const split of splits) {
+        try {
+          const settledAmt = getSplitRemainingAmount({
+            amount_owed: Number(split.amount_owed),
+            amount_paid: Number(split.amount_paid ?? 0),
+            status: "paid",
+          });
+          const { data: expense } = await supabase
+            .from("expenses")
+            .select("title")
+            .eq("id", split.expense_id)
+            .single();
+
+          if (expense) {
+            await sendNotificationToUser(split.user_id, {
+              title: "Payment Approved",
+              body: `Your payment of ${formatCurrency(settledAmt)} for "${expense.title}" has been approved ✅`,
+              url: `/expenses/${split.expense_id}`,
+            });
+          }
+        } catch (err) {
+          console.error("Push notification failed for split:", err);
+        }
+      }
+    }
+  }
+
+  // Also approve any awaiting-approval partial payments from this user in this group
+  const { data: pendingPartials } = await supabase
+    .from("partial_payments")
+    .select("id, amount")
+    .eq("group_id", groupId)
+    .eq("from_user_id", fromUserId)
+    .eq("to_user_id", user.id)
+    .eq("status", "paid")
+    .order("created_at", { ascending: true });
+
+  if (pendingPartials && pendingPartials.length > 0) {
+    let totalPartialApproved = 0;
+    for (const p of pendingPartials as { id: string; amount: number }[]) {
+      const { error: rpcError } = await supabase.rpc(
+        "approve_partial_payment",
+        { p_payment_id: p.id },
+      );
+      if (rpcError) {
+        return {
+          success: false,
+          message: getSafeActionError(
+            rpcError,
+            "Could not approve partial payment. Please try again.",
+            "approveDebtPaymentsFromUser:partial",
+          ),
+        };
+      }
+      approvedPartialCount += 1;
+      totalPartialApproved = roundCurrency(
+        totalPartialApproved + Number(p.amount),
+      );
+    }
+
+    try {
+      await sendNotificationToUser(fromUserId, {
+        title: "Partial Payment Approved",
+        body: `Your partial payment of ${formatCurrency(totalPartialApproved)} has been approved ✅`,
+        url: `/groups/${groupId}`,
+      });
     } catch (err) {
-      console.error("Push notification failed for split:", err);
+      console.error("Push notification failed for partial payment:", err);
     }
   }
 
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/dashboard");
 
-  return { success: true, count: splits.length };
+  return {
+    success: true,
+    count: approvedSplitCount + approvedPartialCount,
+  };
+}
+
+async function getPairwiseRemainingPayable(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  groupId: string,
+  fromUserId: string,
+  toUserId: string,
+): Promise<number> {
+  const [{ data: unsettledExpenses }, { data: pendingPartials }] =
+    await Promise.all([
+      supabase
+        .from("expenses")
+        .select(
+          `
+          paid_by,
+          splits:expense_splits!inner(
+            user_id,
+            amount_owed,
+            amount_paid,
+            status
+          )
+        `,
+        )
+        .eq("group_id", groupId)
+        .in("paid_by", [fromUserId, toUserId])
+        .neq("splits.status", "approved"),
+      supabase
+        .from("partial_payments")
+        .select("amount")
+        .eq("group_id", groupId)
+        .eq("from_user_id", fromUserId)
+        .eq("to_user_id", toUserId)
+        .eq("status", "paid"),
+    ]);
+
+  let grossOwed = 0;
+  let grossOwedBack = 0;
+  let paidSplitsAwaiting = 0;
+
+  for (const exp of (unsettledExpenses as {
+    paid_by: string;
+    splits: {
+      user_id: string;
+      amount_owed: number;
+      amount_paid?: number;
+      status: "pending" | "paid" | "approved";
+    }[];
+  }[]) ?? []) {
+    for (const s of exp.splits) {
+      if (s.status === "approved" || s.user_id === exp.paid_by) continue;
+      const rem = getSplitRemainingAmount(s);
+      if (rem <= 0.001) continue;
+
+      if (exp.paid_by === toUserId && s.user_id === fromUserId) {
+        grossOwed += rem;
+        if (s.status === "paid") {
+          paidSplitsAwaiting += rem;
+        }
+      } else if (exp.paid_by === fromUserId && s.user_id === toUserId) {
+        grossOwedBack += rem;
+      }
+    }
+  }
+
+  const netDebt = roundCurrency(Math.max(0, grossOwed - grossOwedBack));
+  const pendingPartialTotal = roundCurrency(
+    ((pendingPartials as { amount: number }[]) ?? []).reduce(
+      (sum, p) => sum + Number(p.amount),
+      0,
+    ),
+  );
+
+  return roundCurrency(
+    Math.max(0, netDebt - pendingPartialTotal - paidSplitsAwaiting),
+  );
+}
+
+export async function getGroupPartialPayments(
+  groupId: string,
+): Promise<PartialPayment[]> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("partial_payments")
+    .select("*")
+    .eq("group_id", groupId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    console.error("getGroupPartialPayments error:", error);
+    return [];
+  }
+
+  return ((data as PartialPayment[]) ?? []).map((p) => ({
+    ...p,
+    amount: Number(p.amount),
+  }));
+}
+
+export async function createPartialPayment(
+  groupId: string,
+  toUserId: string,
+  amount: number,
+  note?: string,
+): Promise<{
+  success: boolean;
+  message?: string;
+  payment?: PartialPayment;
+  remainingAfter?: number;
+}> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, message: "Not authenticated" };
+  }
+
+  if (toUserId === user.id) {
+    return { success: false, message: "You cannot pay yourself" };
+  }
+
+  const parsedAmount = roundCurrency(Number(amount));
+  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+    return {
+      success: false,
+      message: "Enter a valid payment amount greater than 0",
+    };
+  }
+
+  // Verify group membership for both debtor and creditor
+  const { data: members } = await supabase
+    .from("group_members")
+    .select("user_id")
+    .eq("group_id", groupId)
+    .in("user_id", [user.id, toUserId]);
+
+  const memberIds = new Set(
+    ((members as { user_id: string }[]) ?? []).map((m) => m.user_id),
+  );
+  if (!memberIds.has(user.id) || !memberIds.has(toUserId)) {
+    return { success: false, message: "Both users must belong to this group" };
+  }
+
+  const remainingPayable = await getPairwiseRemainingPayable(
+    supabase,
+    groupId,
+    user.id,
+    toUserId,
+  );
+
+  if (remainingPayable <= 0.005) {
+    return {
+      success: false,
+      message: "You have no remaining payable balance with this member",
+    };
+  }
+
+  if (parsedAmount > remainingPayable + 0.01) {
+    return {
+      success: false,
+      message: `Amount cannot exceed your remaining balance of ${formatCurrency(remainingPayable)}`,
+    };
+  }
+
+  const finalAmount = Math.min(parsedAmount, remainingPayable);
+  const trimmedNote = note?.trim() ? note.trim().slice(0, 160) : null;
+
+  const { data: payment, error: insertError } = await supabase
+    .from("partial_payments")
+    .insert({
+      group_id: groupId,
+      from_user_id: user.id,
+      to_user_id: toUserId,
+      amount: finalAmount,
+      note: trimmedNote,
+      status: "paid",
+    })
+    .select("*")
+    .single();
+
+  if (insertError || !payment) {
+    return {
+      success: false,
+      message: getSafeActionError(
+        insertError,
+        "Could not record partial payment. Please try again.",
+        "createPartialPayment",
+      ),
+    };
+  }
+
+  try {
+    const { data: senderProfile } = await supabase
+      .from("users")
+      .select("name")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const senderName =
+      senderProfile?.name || user.user_metadata?.name || "Someone";
+    await sendNotificationToUser(toUserId, {
+      title: "Partial Payment Received",
+      body: `${senderName} sent a partial payment of ${formatCurrency(finalAmount)}${trimmedNote ? ` (${trimmedNote})` : ""}. Tap to approve.`,
+      url: `/groups/${groupId}`,
+    });
+  } catch (err) {
+    console.error("Push notification failed:", err);
+  }
+
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+
+  return {
+    success: true,
+    payment: {
+      ...(payment as PartialPayment),
+      amount: Number((payment as PartialPayment).amount),
+    },
+    remainingAfter: roundCurrency(Math.max(0, remainingPayable - finalAmount)),
+  };
+}
+
+export async function approvePartialPayment(
+  paymentId: string,
+): Promise<{ success: boolean; message?: string; amount?: number }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, message: "Not authenticated" };
+  }
+
+  const { data, error } = await supabase.rpc("approve_partial_payment", {
+    p_payment_id: paymentId,
+  });
+
+  if (error) {
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not approve partial payment. Please try again.",
+        "approvePartialPayment",
+      ),
+    };
+  }
+
+  const result = data as {
+    payment_id: string;
+    group_id: string;
+    from_user_id: string;
+    to_user_id: string;
+    amount: number;
+    splits_updated: number;
+    splits_settled: number;
+  } | null;
+
+  if (result) {
+    const approvedAmount = Number(result.amount);
+    try {
+      await sendNotificationToUser(result.from_user_id, {
+        title: "Partial Payment Approved",
+        body: `Your partial payment of ${formatCurrency(approvedAmount)} was approved ✅`,
+        url: `/groups/${result.group_id}`,
+      });
+    } catch (err) {
+      console.error("Push notification failed:", err);
+    }
+
+    revalidatePath(`/groups/${result.group_id}`);
+    revalidatePath("/dashboard");
+    revalidatePath("/expenses");
+
+    return { success: true, amount: approvedAmount };
+  }
+
+  revalidatePath("/dashboard");
+  return { success: true };
+}
+
+export async function rejectPartialPayment(
+  paymentId: string,
+): Promise<{ success: boolean; message?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, message: "Not authenticated" };
+  }
+
+  const { data: rejected, error } = await supabase
+    .from("partial_payments")
+    .update({ status: "rejected" })
+    .eq("id", paymentId)
+    .eq("to_user_id", user.id)
+    .eq("status", "paid")
+    .select("group_id, from_user_id, amount")
+    .maybeSingle();
+
+  if (error) {
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not reject partial payment. Please try again.",
+        "rejectPartialPayment",
+      ),
+    };
+  }
+
+  if (!rejected) {
+    return {
+      success: false,
+      message: "Partial payment not found or already processed",
+    };
+  }
+
+  try {
+    await sendNotificationToUser(rejected.from_user_id, {
+      title: "Partial Payment Rejected",
+      body: `Your partial payment of ${formatCurrency(Number(rejected.amount))} was rejected ❌`,
+      url: `/groups/${rejected.group_id}`,
+    });
+  } catch (err) {
+    console.error("Push notification failed:", err);
+  }
+
+  revalidatePath(`/groups/${rejected.group_id}`);
+  revalidatePath("/dashboard");
+
+  return { success: true };
+}
+
+export async function cancelPartialPayment(
+  paymentId: string,
+): Promise<{ success: boolean; message?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, message: "Not authenticated" };
+  }
+
+  const { data: cancelled, error } = await supabase
+    .from("partial_payments")
+    .delete()
+    .eq("id", paymentId)
+    .eq("from_user_id", user.id)
+    .eq("status", "paid")
+    .select("group_id")
+    .maybeSingle();
+
+  if (error) {
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not cancel partial payment. Please try again.",
+        "cancelPartialPayment",
+      ),
+    };
+  }
+
+  if (!cancelled) {
+    return {
+      success: false,
+      message: "Payment cannot be cancelled (already processed)",
+    };
+  }
+
+  revalidatePath(`/groups/${cancelled.group_id}`);
+  revalidatePath("/dashboard");
+
+  return { success: true };
 }
 
 function getMonthDateRange(year: number, month: number) {
@@ -1201,6 +1809,7 @@ export async function getUserMonthlyExpenses(
         expense_id,
         user_id,
         amount_owed,
+        amount_paid,
         status,
         paid_at,
         approved_at

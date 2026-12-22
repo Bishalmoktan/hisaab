@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
 import { format } from 'date-fns';
 import type { ExpenseWithDetails } from '@/lib/types';
-import { formatCurrency } from '@/lib/services/balances';
+import { formatCurrency, getSplitRemainingAmount } from '@/lib/services/balances';
 import { markSplitAsPaid, approveSplit, rejectSplit, deleteExpense } from '@/lib/services/expenses';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,12 +52,15 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
   const mySplit = expense.splits.find((s) => s.user_id === currentUserId);
 
   const totalSplits = expense.splits.reduce((sum, s) => sum + Number(s.amount_owed), 0);
-  const settledAmount = expense.splits
-    .filter((s) => s.status === 'approved')
-    .reduce((sum, s) => sum + Number(s.amount_owed), 0);
+  const settledAmount = expense.splits.reduce((sum, s) => {
+    if (s.status === 'approved') return sum + Number(s.amount_owed);
+    return sum + Number(s.amount_paid ?? 0);
+  }, 0);
   const pendingAmount = expense.splits
     .filter((s) => s.status === 'pending')
-    .reduce((sum, s) => sum + Number(s.amount_owed), 0);
+    .reduce((sum, s) => sum + getSplitRemainingAmount(s), 0);
+  const myRemainingAmount = mySplit ? getSplitRemainingAmount(mySplit) : 0;
+  const myPaidSoFar = mySplit ? Number(mySplit.amount_paid ?? 0) : 0;
 
   const handleMarkPaid = async (splitId: string) => {
     setLoadingAction(`pay-${splitId}`);
@@ -174,10 +177,13 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
             <div className="min-w-0">
               <div className="font-semibold text-on-primary-container flex items-center gap-2 text-sm sm:text-base">
                 <CreditCard className="w-4 h-4 shrink-0" />
-                Your share: <span className="font-mono tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span>
+                {myPaidSoFar > 0.005 ? 'Remaining share:' : 'Your share:'}{' '}
+                <span className="font-mono tabular-nums">{formatCurrency(myRemainingAmount)}</span>
               </div>
               <div className="text-xs sm:text-sm text-on-primary-container/80 mt-0.5">
-                Mark as paid once you send the money
+                {myPaidSoFar > 0.005
+                  ? `${formatCurrency(myPaidSoFar)} already paid of ${formatCurrency(Number(mySplit.amount_owed))} · Mark remaining as paid once sent`
+                  : 'Mark as paid once you send the money'}
               </div>
             </div>
             <Button
@@ -202,7 +208,7 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
               Awaiting confirmation
             </div>
             <div className="text-xs sm:text-sm text-on-warning-container/85 mt-1">
-              Your payment of <span className="font-mono tabular-nums">{formatCurrency(Number(mySplit.amount_owed))}</span> is waiting for approval from {expense.payer.name.split(' ')[0]}.
+              Your payment of <span className="font-mono tabular-nums">{formatCurrency(myRemainingAmount)}</span> is waiting for approval from {expense.payer.name.split(' ')[0]}.
             </div>
           </CardContent>
         </Card>
@@ -292,7 +298,7 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                   </div>
                   {!iAmPayer && mySplit && mySplit.status === 'pending' && (
                     <div className="font-mono text-sm font-semibold text-on-surface tabular-nums">
-                      Amount due: {formatCurrency(Number(mySplit.amount_owed))}
+                      Amount due: {formatCurrency(myRemainingAmount)}
                     </div>
                   )}
                 </div>
@@ -307,7 +313,7 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
               </div>
               {!iAmPayer && mySplit && mySplit.status === 'pending' && (
                 <div className="font-mono text-xs sm:text-sm font-semibold text-on-primary-container bg-primary-container border border-outline-variant rounded-sm px-3 py-1.5 inline-block tabular-nums">
-                  Your pending share: {formatCurrency(Number(mySplit.amount_owed))}
+                  Your pending share: {formatCurrency(myRemainingAmount)}
                 </div>
               )}
               <div className="flex items-center justify-center sm:justify-start gap-2 pt-1">
@@ -371,8 +377,15 @@ export function ExpenseDetailClient({ expense, currentUserId }: Props) {
                   <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 sm:gap-3 shrink-0">
                     <div className="text-right">
                       <div className="font-mono font-semibold text-sm sm:text-base text-on-surface tabular-nums">
-                        {formatCurrency(Number(split.amount_owed))}
+                        {split.status === 'approved'
+                          ? formatCurrency(Number(split.amount_owed))
+                          : formatCurrency(getSplitRemainingAmount(split))}
                       </div>
+                      {split.status !== 'approved' && Number(split.amount_paid ?? 0) > 0.005 && (
+                        <div className="font-mono text-[11px] text-secondary tabular-nums">
+                          {formatCurrency(Number(split.amount_paid ?? 0))} of {formatCurrency(Number(split.amount_owed))} paid
+                        </div>
+                      )}
                       <div className={cn('inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full mt-0.5', config.className)}>
                         <StatusIcon className="w-3 h-3" />
                         <span className="hidden sm:inline">{config.label}</span>

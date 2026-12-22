@@ -1,6 +1,10 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  ensureUserProfile,
+  getSafeActionError,
+} from "@/lib/supabase/user-profile";
 import { revalidatePath } from "next/cache";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
 
@@ -28,6 +32,8 @@ export async function updateUserProfile(input: {
   if (!user) {
     return { success: false, message: "Not authenticated" };
   }
+
+  await ensureUserProfile(supabase, user);
 
   const updates: { name?: string; bank_qr?: string | null; theme?: ThemeId } = {};
   if (typeof input.name === "string") {
@@ -83,7 +89,14 @@ export async function updateUserProfile(input: {
   }
 
   if (error) {
-    return { success: false, message: error.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        error,
+        "Could not update your profile. Please try again.",
+        "updateUserProfile",
+      ),
+    };
   }
 
   revalidatePath("/dashboard");
@@ -119,6 +132,8 @@ export async function uploadBankQr(formData: FormData): Promise<{
     return { success: false, message: "Not authenticated" };
   }
 
+  await ensureUserProfile(supabase, user);
+
   const file = formData.get("file") as File | null;
   if (!file || file.size === 0) {
     return { success: false, message: "No image file provided" };
@@ -147,7 +162,11 @@ export async function uploadBankQr(formData: FormData): Promise<{
     return {
       success: false,
       storageUnavailable: true,
-      message: uploadError.message,
+      message: getSafeActionError(
+        uploadError,
+        "Could not upload QR image. Please try again.",
+        "uploadBankQr:storage",
+      ),
     };
   }
 
@@ -163,7 +182,14 @@ export async function uploadBankQr(formData: FormData): Promise<{
     .eq("id", user.id);
 
   if (updateError) {
-    return { success: false, message: updateError.message };
+    return {
+      success: false,
+      message: getSafeActionError(
+        updateError,
+        "Could not save your QR code. Please try again.",
+        "uploadBankQr:update",
+      ),
+    };
   }
 
   revalidatePath("/dashboard");

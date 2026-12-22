@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { ensureUserProfile } from '@/lib/supabase/user-profile';
 import { Navbar } from '@/components/layout/navbar';
 import type { User } from '@/lib/types';
 
@@ -9,11 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!authUser) redirect('/login');
 
-  const { data: profile } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', authUser.id)
-    .maybeSingle();
+  const profile = await ensureUserProfile(supabase, authUser);
 
   const user: User = profile ?? {
     id: authUser.id,
